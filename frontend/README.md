@@ -127,7 +127,7 @@ El workflow `.github/workflows/deploy-pages.yml` compila y publica el frontend c
 Antes del primer despliegue:
 
 1. En **Settings → Pages**, selecciona **GitHub Actions** como origen.
-2. Autoriza el origen de Pages (`https://thepowerty.github.io`, sin `/Yomio/`) en `CORS_ALLOWED_ORIGINS` del backend.
+2. Autoriza el origen de [Yomio en GitHub Pages](https://nxd-labs.github.io/Yomio/) en el backend de Render con `CORS_ALLOWED_ORIGINS=https://nxd-labs.github.io`. El origen excluye la ruta `/Yomio/`.
 
 El build de Pages usa `https://yomio.onrender.com` por defecto. Para apuntar a otra API, configura `VITE_API_URL` como variable del repositorio con el origen HTTPS, sin `/api` ni barra final, y vuelve a ejecutar el workflow.
 
