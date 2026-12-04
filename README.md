@@ -4,7 +4,7 @@ Yomio es una aplicación web para llevar el seguimiento de anime, películas, ma
 
 ## Estado del proyecto
 
-El repositorio contiene una SPA en React y una API REST en Spring Boot, preparadas para ejecutarse juntas con Docker Compose. El producto sigue en fase previa a publicación y requiere completar la configuración operativa descrita en esta guía antes de desplegarlo en producción.
+El repositorio contiene una SPA en React y una API REST en Spring Boot que pueden ejecutarse juntas con Docker Compose. El frontend de producción se publica en [yomio.nxdlabs.dev](https://yomio.nxdlabs.dev/) mediante GitHub Pages. La configuración de producción del repositorio apunta a la API de NXDLabs en el VPS de OVHcloud, con PostgreSQL en Neon.
 
 ## Funcionalidades
 
@@ -131,6 +131,7 @@ npm run build
 
 - [Backend](docs/backend/README.md): arquitectura, API, configuración, seguridad y migraciones.
 - [Frontend](frontend/README.md): rutas, estructura, variables y comandos.
+- [Despliegue en GitHub Pages](frontend/README.md#github-pages): validación, publicación y rollback del origen de la API.
 - [Contrato de experiencia](UX-CONTRACT.md) y [dirección visual](DESIGN.md).
 
 ## Seguridad y producción

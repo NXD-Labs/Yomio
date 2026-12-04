@@ -92,7 +92,7 @@ Spring carga de forma opcional el archivo `.env` de la raíz. Las variables prin
 | `RATE_LIMIT_AUTH_PER_MINUTE` | No | `10` |
 | `BREVO_API_KEY` | Para enviar correo | Clave de la API de Brevo, solo en el backend |
 | `BREVO_MAIL_FROM` | Para enviar correo | Dirección de un remitente verificado en Brevo |
-| `PASSWORD_RESET_BASE_URL` | En producción | URL del formulario de recuperación en `https://nxd-labs.github.io/Yomio/reset-password` |
+| `PASSWORD_RESET_BASE_URL` | En producción | URL del formulario de recuperación en `https://yomio.nxdlabs.dev/reset-password` |
 
 `POST /api/auth/login` espera `{"email":"lector@example.com","password":"…"}`. Este contrato sustituye al campo `username` del login. Coordina el despliegue del cliente y de la API. El registro y el sujeto de los JWT siguen usando el nombre de usuario.
 

@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-La aplicación queda disponible en [http://localhost:5173](http://localhost:5173). Vite redirige las peticiones `/api` a `http://localhost:8080` cuando `VITE_API_URL` está vacío; también puedes definir una URL explícita en `frontend/.env`.
+La aplicación queda disponible en [http://localhost:5173](http://localhost:5173). Por defecto, Vite redirige `/api` y `/actuator/health` a `http://localhost:8080`. Para conectarte directamente a otro backend durante el desarrollo, define `VITE_API_URL` en `frontend/.env.development.local`.
 
 ## Comandos
 
@@ -39,7 +39,8 @@ Copy-Item .env.example .env
 
 | Variable | Uso |
 | --- | --- |
-| `VITE_API_URL` | Origen de la API; vacío usa el mismo origen y el proxy de desarrollo |
+| `VITE_API_URL` | Origen HTTP(S) de la API, sin ruta ni `/api`. En producción se lee de `.env.production`. Vacío usa el mismo origen y los proxies de Vite o Nginx. |
+| `VITE_BASE_PATH` | Prefijo público de la SPA. GitHub Actions lo deriva de Pages. El dominio personalizado y el desarrollo local usan `/`. |
 | `VITE_PUBLIC_SITE_URL` | URL canónica pública y metadatos sociales |
 | `VITE_LEGAL_ENTITY_NAME` | Titular legal mostrado en las páginas legales |
 | `VITE_PRIVACY_EMAIL` | Contacto de privacidad |
@@ -112,7 +113,7 @@ Valida el build:
 npm run build
 ```
 
-La imagen Docker compila la SPA con Node 22 y sirve `dist` desde Nginx 1.27. `nginx.conf` incluye fallback para React Router, proxy de `/api/` al servicio `api` y cabeceras CSP, Referrer-Policy, nosniff, frame y permisos.
+La imagen Docker compila la SPA con Node 22 y fija `VITE_API_URL` vacío para que Nginx 1.27 sirva la web y enrute `/api/` y `/actuator/health` al servicio `api` de Compose. `nginx.conf` incluye el fallback de React Router y las cabeceras de seguridad.
 
 ```powershell
 docker build -t yomio-frontend .
@@ -122,16 +123,33 @@ Al desplegar fuera de Compose, conserva el fallback de SPA y configura el proxy 
 
 ### GitHub Pages
 
-El workflow `.github/workflows/deploy-pages.yml` compila y publica el frontend cuando hay un push a `master`, y también admite ejecución manual. Calcula automáticamente el prefijo del repositorio (`/Yomio/` en este proyecto), configura React Router para esa subruta y publica un `404.html` de respaldo para las rutas de la SPA.
+El frontend se publica en [yomio.nxdlabs.dev](https://yomio.nxdlabs.dev/). El workflow `.github/workflows/deploy-pages.yml` se ejecuta con cada push a `master` y también admite ejecución manual. Lee la URL de Pages para compilar React Router y los recursos con base `/` en el dominio personalizado. Las rutas directas se sirven mediante el `404.html` de respaldo de Pages. La respuesta HTTP conserva el estado 404 y React muestra la ruta solicitada una vez cargado el JavaScript.
 
-Antes del primer despliegue:
+El origen de producción es `https://api-yomio.nxdlabs.dev` y se versiona en `frontend/.env.production`. El workflow dejó de leer la variable de repositorio `VITE_API_URL`; si sigue configurada en GitHub, ya no afecta al build.
 
-1. En **Settings → Pages**, selecciona **GitHub Actions** como origen.
-2. Autoriza el origen de [Yomio en GitHub Pages](https://nxd-labs.github.io/Yomio/) en el backend de Render con `CORS_ALLOWED_ORIGINS=https://nxd-labs.github.io`. El origen excluye la ruta `/Yomio/`.
+#### Publicación
 
-El build de Pages usa `https://yomio.onrender.com` por defecto. Para apuntar a otra API, configura `VITE_API_URL` como variable del repositorio con el origen HTTPS, sin `/api` ni barra final, y vuelve a ejecutar el workflow.
+1. Verifica que **Settings → Pages** use **GitHub Actions** y el dominio personalizado `yomio.nxdlabs.dev`. Su registro DNS CNAME apunta a `nxd-labs.github.io`. En el backend de NXDLabs confirma que `CORS_ALLOWED_ORIGINS` incluye `https://yomio.nxdlabs.dev` y que `PASSWORD_RESET_BASE_URL` apunta a `https://yomio.nxdlabs.dev/reset-password`. La conexión a Neon, el secreto JWT y las credenciales de Brevo se gestionan solo en el backend.
+2. Desde `frontend`, reproduce el build de Pages en PowerShell:
 
-GitHub Pages solo aloja el frontend estático; la API Spring Boot y PostgreSQL deben desplegarse por separado. Las variables `VITE_*` son públicas y no deben contener secretos.
+   ```powershell
+   npm ci
+   $env:VITE_BASE_PATH = '/'
+   $env:VITE_PUBLIC_SITE_URL = 'https://yomio.nxdlabs.dev'
+   npm run build
+   Copy-Item dist/index.html dist/404.html
+   New-Item dist/.nojekyll -ItemType File -Force | Out-Null
+   ```
+
+   Comprueba en `dist` el origen de NXDLabs, el sitio canónico y las rutas de recursos bajo `/assets/`. Usa el proxy de desarrollo para las pruebas locales y el dominio personalizado como origen para comprobar CORS.
+3. Comprueba salud, preflight y catálogo desde el dominio personalizado. Los usuarios que accedían desde `github.io` deben iniciar sesión en el dominio nuevo porque el navegador guarda la sesión por origen. Usa una cuenta de prueba autorizada para validar registro, login, renovación, cierre, recuperación de contraseña, biblioteca, progreso, reseñas y valoraciones. El registro envía un correo de bienvenida si Brevo está configurado. La aplicación carece de activación de cuenta por correo.
+4. Tras aprobar la validación, integra el cambio en `master` para activar **Deploy frontend to GitHub Pages**. Comprueba el job de publicación, abre la web y revisa en la pestaña **Network** que las llamadas vayan a NXDLabs. Comprueba también el acceso directo a una ruta de la SPA.
+
+#### Rollback a Render
+
+1. Comprueba que `https://yomio.onrender.com` sigue saludable, autoriza `https://yomio.nxdlabs.dev` y sirve contratos compatibles con los datos actuales. Confirma la compatibilidad de JWT y del enlace de recuperación en el dominio personalizado antes de redirigir tráfico.
+2. En un cambio de rollback, modifica solo `VITE_API_URL` en `frontend/.env.production` al origen de Render, compila y comprueba el artefacto. Tras la aprobación, integra el cambio en `master` para republicar Pages.
+3. Verifica en el navegador el origen efectivo, el catálogo y el inicio de sesión. Si los secretos JWT difieren, vuelve a iniciar sesión. Para regresar a NXDLabs, revierte el cambio de rollback y publica de nuevo.
 
 ## Criterios para cambios
 
