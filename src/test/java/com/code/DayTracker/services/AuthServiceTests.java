@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class AuthServiceTests {
 
@@ -50,6 +51,7 @@ class AuthServiceTests {
         verify(users).save(user.capture());
         assertEquals(Role.USER, user.getValue().getRole());
         assertEquals("reader@example.com", user.getValue().getEmail());
+        assertEquals("2026-12-11", ReflectionTestUtils.getField(user.getValue(), "policiesVersion"));
         verify(events).publishEvent(new TransactionalMail.Welcome("reader@example.com"));
     }
 
