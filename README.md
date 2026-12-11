@@ -146,3 +146,9 @@ npm run build
 ## Flujo de contribución
 
 Mantén los cambios pequeños, acompaña cualquier modificación de esquema con una migración reproducible y valida autorización y aislamiento entre usuarios. Los mensajes de commit siguen [Conventional Commits](https://www.conventionalcommits.org/), por ejemplo `feat: add release reminders` o `fix: scope notes by owner`.
+
+## Licencia
+
+El código y la documentación técnica propios de Yomio se distribuyen bajo la [licencia MIT](LICENSE). Puedes reutilizarlos y redistribuirlos, incluso comercialmente, conservando el aviso de copyright y el texto de la licencia en las copias o partes sustanciales.
+
+El nombre y los logotipos de Yomio, sus ilustraciones y demás recursos gráficos de marca quedan fuera de esta licencia. Para redistribuir una variante con identidad propia, sustituye estos recursos. Las dependencias, fuentes, portadas, imágenes y metadatos de terceros se rigen por sus propias licencias o condiciones.
