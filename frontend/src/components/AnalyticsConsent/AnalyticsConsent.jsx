@@ -1,17 +1,13 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { setAnalyticsConsent, analyticsConsentStatus, analyticsIsConfigured } from "../../services/analytics";
+import { useSyncExternalStore } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { setAnalyticsConsent, analyticsConsentStatus, subscribeToAnalyticsConsent } from "../../services/analytics";
 import "./AnalyticsConsent.css";
 
 export function AnalyticsConsent() {
-  const [status, setStatus] = useState(analyticsConsentStatus);
+  const { pathname } = useLocation();
+  const status = useSyncExternalStore(subscribeToAnalyticsConsent, analyticsConsentStatus);
 
-  if (!analyticsIsConfigured() || status !== "pending") return null;
-
-  function choose(granted) {
-    setAnalyticsConsent(granted);
-    setStatus(granted ? "granted" : "denied");
-  }
+  if (/^\/reset-password\/?$/i.test(pathname) || status !== "pending") return null;
 
   return (
     <aside className="analytics-consent" aria-labelledby="analytics-consent-title">
@@ -21,8 +17,8 @@ export function AnalyticsConsent() {
         <Link to="/privacy">Leer la política de privacidad</Link>
       </div>
       <div className="analytics-consent-actions">
-        <button type="button" className="ghost" onClick={() => choose(false)}>Rechazar</button>
-        <button type="button" className="primary" onClick={() => choose(true)}>Permitir analítica</button>
+        <button type="button" className="ghost" onClick={() => setAnalyticsConsent(false)}>Rechazar</button>
+        <button type="button" className="ghost" onClick={() => setAnalyticsConsent(true)}>Permitir analítica</button>
       </div>
     </aside>
   );

@@ -42,15 +42,28 @@ Copy-Item .env.example .env
 | `VITE_API_URL` | Origen HTTP(S) de la API, sin ruta ni `/api`. En producción se lee de `.env.production`. Vacío usa el mismo origen y los proxies de Vite o Nginx. |
 | `VITE_BASE_PATH` | Prefijo público de la SPA. GitHub Actions lo deriva de Pages. El dominio personalizado y el desarrollo local usan `/`. |
 | `VITE_PUBLIC_SITE_URL` | URL canónica pública y metadatos sociales |
-| `VITE_LEGAL_ENTITY_NAME` | Titular legal mostrado en las páginas legales |
+| `VITE_LEGAL_ENTITY_NAME` | Nombre completo de la persona física o denominación social del titular |
+| `VITE_LEGAL_COUNTRY` | Nombre del país donde se establece el titular de Yomio |
 | `VITE_PRIVACY_EMAIL` | Contacto de privacidad |
-| `VITE_LEGAL_ADDRESS` | Dirección legal verificada |
+| `VITE_LEGAL_ADDRESS` | Dirección legal pública verificada para el aviso legal cuando sea exigible |
+| `VITE_LEGAL_CONTACT_EMAIL` | Contacto general del titular, si es distinto del de privacidad |
+| `VITE_LEGAL_TAX_ID` | Identificación fiscal pública cuando sea exigible |
+| `VITE_LEGAL_REGISTRY` | Registro y datos de inscripción cuando procedan |
+| `VITE_LEGAL_EFFECTIVE_DATE` | Fecha de entrada en vigor aprobada en formato AAAA-MM-DD |
 | `VITE_ANALYTICS_ENABLED` | Habilita la integración opcional de analítica |
 | `VITE_GA_MEASUREMENT_ID` | Identificador de GA4, si se habilita y existe consentimiento |
 | `VITE_LOCAL_BUSINESS_NAME`, `VITE_PUBLIC_ADDRESS`, `VITE_PUBLIC_LOCALITY`, `VITE_PUBLIC_COUNTRY` | Datos públicos opcionales y verificados |
 | `VITE_MAPS_DIRECTIONS_URL` | Enlace opcional a indicaciones |
 
 Las variables `VITE_*` quedan incluidas en el bundle durante el build: nunca guardes secretos en ellas. No rellenes identidad legal, ubicación, reseñas o datos de negocio con contenido ficticio.
+
+### Publicación de privacidad y aviso legal
+
+1. Confirma el nombre completo o denominación del titular, el país de establecimiento y los contactos públicos. Si el mismo buzón atiende privacidad y consultas generales, basta con `VITE_PRIVACY_EMAIL`. Para un titular establecido en España, revisa si la actividad de Yomio queda sujeta a la LSSI, aunque el acceso sea gratuito. Cuando se aplique su artículo 10, configura una dirección que satisfaga el requisito de residencia, domicilio o establecimiento permanente y los demás datos exigibles. Mostrar el país por sí solo no cumple ese requisito. Deja `VITE_LEGAL_ADDRESS` vacío solo si la normativa aplicable permite omitir la dirección. [Artículo 10 de la LSSI](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758#a10) · [Ámbito de aplicación de la LSSI](https://lssi.digital.gob.es/lssi/la-ley/aspectos-basicos/como-se-aplica-la-lssi)
+2. Revisa en los paneles y contratos de GitHub, OVHcloud, Neon y Brevo qué entidad presta cada servicio, desde dónde accede o trata datos, y qué acuerdos y garantías cubren las transferencias. En Neon y la infraestructura de la API, confirma la caducidad de copias y logs, el tratamiento de los mensajes de contacto y cómo preservar el borrado si se restaura una copia. Incorpora al texto los plazos o criterios reales y las garantías concretas aplicables. Confirma también los requisitos de edad, contacto del delegado de protección de datos si corresponde y las condiciones de uso según el país del titular y el público del servicio.
+3. En GitHub, abre **Settings → Secrets and variables → Actions → Variables → New repository variable**. Crea las variables legales de la tabla con sus nombres exactos y con los datos públicos aprobados. Para un build local, usa `frontend/.env.local`. Los valores pendientes aparecen en el documento hasta que se configura el build.
+4. Coordina `VITE_LEGAL_EFFECTIVE_DATE` con `CURRENT_POLICIES_VERSION` en [AuthService](../src/main/java/com/code/DayTracker/services/AuthService.java) al publicar la revisión. El backend guarda la versión para nuevas altas. Revisa el plan de comunicación a las cuentas existentes. Después de un despliegue autorizado, comprueba los datos visibles en `/privacy`, `/legal`, `/terms` y en los modales del registro y del área autenticada.
+5. Si se va a activar GA4, comprueba en la propiedad de Google las cookies, su duración, la conservación de datos y la medición mejorada. Desactiva los eventos automáticos ajenos a la medición descrita y actualiza la política con los datos verificados de Google antes de activarlo. Desde `/privacy` se puede cambiar la elección de analítica en cualquier momento.
 
 ## Rutas
 
@@ -59,7 +72,7 @@ Públicas:
 - `/`: landing para visitantes e inicio personal para usuarios autenticados.
 - `/auth`: registro e inicio de sesión.
 - `/reset-password`: solicita un enlace de recuperación o acepta el token del enlace para guardar la nueva contraseña.
-- `/privacy` y `/legal`: información legal.
+- `/privacy`: política de privacidad y preferencias de analítica. `/legal` y `/terms`: aviso legal y condiciones de uso.
 - Cualquier ruta desconocida muestra la página 404 de marca.
 
 Privadas:

@@ -41,6 +41,14 @@ jobs:
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          VITE_LEGAL_ENTITY_NAME: ${{ vars.VITE_LEGAL_ENTITY_NAME }}
+          VITE_LEGAL_COUNTRY: ${{ vars.VITE_LEGAL_COUNTRY }}
+          VITE_PRIVACY_EMAIL: ${{ vars.VITE_PRIVACY_EMAIL }}
+          VITE_LEGAL_ADDRESS: ${{ vars.VITE_LEGAL_ADDRESS }}
+          VITE_LEGAL_CONTACT_EMAIL: ${{ vars.VITE_LEGAL_CONTACT_EMAIL }}
+          VITE_LEGAL_TAX_ID: ${{ vars.VITE_LEGAL_TAX_ID }}
+          VITE_LEGAL_REGISTRY: ${{ vars.VITE_LEGAL_REGISTRY }}
+          VITE_LEGAL_EFFECTIVE_DATE: ${{ vars.VITE_LEGAL_EFFECTIVE_DATE }}
         run: npm run build
 
       - name: Add SPA fallback

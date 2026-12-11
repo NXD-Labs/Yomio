@@ -9,6 +9,7 @@ const ALLOWED_EVENTS = new Set([
 ]);
 
 const CONSENT_KEY = "yomio_analytics_consent";
+const CONSENT_CHANGE_EVENT = "yomio:analytics-consent";
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
 const analyticsEnabled = import.meta.env.VITE_ANALYTICS_ENABLED === "true";
 let googleTagLoaded = false;
@@ -28,7 +29,11 @@ function loadGoogleTag() {
     ad_personalization: "denied"
   });
   window.gtag("js", new Date());
-  window.gtag("config", measurementId, { send_page_view: false });
+  window.gtag("config", measurementId, {
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false
+  });
   const script = document.createElement("script");
   script.async = true;
   script.dataset.yomioGa = "true";
@@ -44,6 +49,21 @@ export function analyticsIsConfigured() {
 export function analyticsConsentStatus() {
   if (!analyticsIsConfigured()) return "unavailable";
   return localStorage.getItem(CONSENT_KEY) || "pending";
+}
+
+export function subscribeToAnalyticsConsent(onChange) {
+  function onStorage(event) {
+    if (event.key !== CONSENT_KEY && event.key !== null) return;
+    if (measurementId) window[`ga-disable-${measurementId}`] = analyticsConsentStatus() !== "granted";
+    onChange();
+  }
+
+  window.addEventListener(CONSENT_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 export function initializeAnalytics() {
@@ -63,26 +83,23 @@ export function setAnalyticsConsent(granted) {
   if (!analyticsIsConfigured()) return;
   const value = granted ? "granted" : "denied";
   localStorage.setItem(CONSENT_KEY, value);
-  prepareGoogleTag();
-  window.gtag("consent", "update", {
-    analytics_storage: value,
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied"
-  });
+  window[`ga-disable-${measurementId}`] = !granted;
   if (granted) {
     loadGoogleTag();
     trackPageView(window.location.pathname, document.title);
   }
+  window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
 }
 
 export function trackPageView(path, title) {
-  if (analyticsConsentStatus() !== "granted") return;
+  const granted = analyticsConsentStatus() === "granted";
+  if (measurementId) window[`ga-disable-${measurementId}`] = !granted;
+  if (!granted) return;
   loadGoogleTag();
   window.gtag?.("event", "page_view", {
     page_path: path,
     page_title: title,
-    page_location: window.location.href
+    page_location: new URL(window.location.pathname, window.location.origin).href
   });
 }
 

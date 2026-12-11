@@ -2,7 +2,7 @@ import { Scale, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { LegalDocumentContent } from "../LegalDocumentContent/LegalDocumentContent";
+import { LegalDocumentContent, LegalEffectiveDate } from "../LegalDocumentContent/LegalDocumentContent";
 import "./LegalDocumentsModal.css";
 
 export function LegalDocumentsModal({ document, onClose, onSelectDocument }) {
@@ -60,7 +60,7 @@ export function LegalDocumentsModal({ document, onClose, onSelectDocument }) {
           <div>
             <span className="eyebrow">{privacy ? <ShieldCheck size={15} aria-hidden="true" /> : <Scale size={15} aria-hidden="true" />}{t("layout.legal.publicInformation")}</span>
             <h2 id="legal-modal-title">{t(privacy ? "layout.legal.privacy" : "layout.legal.notice")}</h2>
-            <p id="legal-modal-updated">{t("layout.legal.updated")}</p>
+            <p id="legal-modal-updated"><LegalEffectiveDate /></p>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label={t("common.close")}><X size={19} aria-hidden="true" /></button>
         </header>

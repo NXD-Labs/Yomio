@@ -1,10 +1,28 @@
 import { ExternalLink } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
+import { analyticsConsentStatus, setAnalyticsConsent, subscribeToAnalyticsConsent } from "../../services/analytics";
 import "./LegalDocumentContent.css";
 
-const owner = import.meta.env.VITE_LEGAL_ENTITY_NAME || "[Responsable pendiente de completar]";
-const email = import.meta.env.VITE_PRIVACY_EMAIL || "[Email de privacidad pendiente]";
-const address = import.meta.env.VITE_LEGAL_ADDRESS || "[Domicilio legal pendiente]";
+const owner = import.meta.env.VITE_LEGAL_ENTITY_NAME?.trim() || "[Identidad del titular pendiente]";
+const country = import.meta.env.VITE_LEGAL_COUNTRY?.trim();
+const privacyEmail = import.meta.env.VITE_PRIVACY_EMAIL?.trim();
+const email = import.meta.env.VITE_LEGAL_CONTACT_EMAIL?.trim() || privacyEmail;
+const address = import.meta.env.VITE_LEGAL_ADDRESS?.trim();
+const taxId = import.meta.env.VITE_LEGAL_TAX_ID;
+const registry = import.meta.env.VITE_LEGAL_REGISTRY;
+const effectiveDate = import.meta.env.VITE_LEGAL_EFFECTIVE_DATE;
+const licenseUrl = "https://github.com/NXD-Labs/Yomio/blob/master/LICENSE";
+
+function EmailContact({ address }) {
+  return address ? <a href={`mailto:${address}`}>{address}</a> : <strong>[Correo de contacto pendiente]</strong>;
+}
+
+export function LegalEffectiveDate() {
+  return effectiveDate
+    ? <>En vigor desde el <time dateTime={effectiveDate}>{effectiveDate}</time>.</>
+    : <>Fecha de entrada en vigor pendiente de confirmación.</>;
+}
 
 export function LegalDocumentContent({ document, onSelectDocument }) {
   return (
@@ -16,23 +34,95 @@ export function LegalDocumentContent({ document, onSelectDocument }) {
 
 function PrivacyContent() {
   return <>
-    <section><h2>1. Responsable</h2><p>El responsable del tratamiento es <strong>{owner}</strong>, con domicilio en {address}. Contacto de privacidad: <strong>{email}</strong>.</p><p className="legal-warning">Estos datos deben completarse antes de publicar Yomio o enviar la aplicación a una tienda.</p></section>
-    <section><h2>2. Datos que trata Yomio</h2><p>Al crear una cuenta tratamos nombre de usuario, correo electrónico y una contraseña almacenada únicamente como hash seguro. También guardamos tu biblioteca, progreso, valoraciones, notas, lista de pendientes, preferencias, acciones comunitarias y los mensajes que envíes al equipo desde Contacto.</p><p>Los registros técnicos pueden incluir identificadores de petición, fecha, resultado y datos de red imprescindibles para seguridad, límites de uso y diagnóstico. No registramos contraseñas ni tokens.</p></section>
-    <section><h2>3. Finalidad y base jurídica</h2><p>Usamos estos datos para prestar el servicio solicitado, autenticarte, sincronizar tu seguimiento, recomendar contenido, prevenir abusos y resolver errores.</p><p>Google Analytics permanece desactivado hasta que aceptas la analítica opcional. Si se configura, registra páginas visitadas y eventos técnicos permitidos de onboarding, sin enviar nombre de usuario, correo, búsquedas, notas, tokens ni texto privado. Puedes rechazarla y seguir utilizando Yomio.</p></section>
-    <section><h2>4. Proveedores y fuentes externas</h2><p>Yomio consulta fuentes públicas como AniList, Kitsu y MangaDex para metadatos, fechas y portadas. Esos servicios pueden recibir la dirección IP de la infraestructura de Yomio; las imágenes remotas pueden ser solicitadas por tu dispositivo según la configuración de despliegue.</p></section>
-    <section><h2>5. Conservación, seguridad y derechos</h2><p>Conservamos la cuenta mientras permanezca activa y los registros técnicos durante el tiempo estrictamente necesario para seguridad. Puedes solicitar acceso, rectificación, supresión, limitación, oposición o portabilidad escribiendo al contacto indicado. Desde los ajustes puedes eliminar definitivamente la cuenta y sus datos asociados; esta acción no se puede deshacer.</p></section>
-    <section id="account-deletion"><h2>6. Eliminación de la cuenta</h2><p>Inicia sesión, abre Ajustes desde tu perfil y selecciona “Eliminar mi cuenta”. Tras dos confirmaciones, Yomio elimina el perfil y sus datos asociados de la base de datos. Las respuestas escritas por otras personas a comentarios eliminados se conservan sin depender del comentario borrado.</p></section>
-    <section><h2>7. Permisos del dispositivo y analítica</h2><p>La versión web actual no solicita cámara, micrófono, ubicación, contactos ni fotos. La analítica no se usa para publicidad personalizada y mantiene denegados los permisos de almacenamiento publicitario, datos publicitarios y personalización. Una futura app móvil deberá actualizar esta política y pedir cada permiso solo cuando sea necesario.</p></section>
+    <section>
+      <h2>1. Responsable</h2>
+      <p>El responsable del tratamiento es <strong>{owner}</strong>{country && <>, con establecimiento en {country}</>}. Para cualquier consulta de privacidad, escribe a <EmailContact address={privacyEmail} />.</p>
+    </section>
+    <section>
+      <h2>2. Datos que tratamos y por qué</h2>
+      <p><strong>Cuenta y seguimiento.</strong> Usamos tu nombre de usuario, correo electrónico y contraseña protegida mediante un hash para crear y proteger tu cuenta. Para prestarte el servicio que solicitas guardamos tu biblioteca, progreso, valoraciones, notas, pendientes y preferencias. Tus valoraciones y tu actividad de seguimiento pueden influir en las recomendaciones de títulos. Estas funciones se basan en la ejecución de las condiciones del servicio (art. 6.1.b del RGPD). Los datos de alta son necesarios para crear la cuenta. Las notas y la actividad de seguimiento son opcionales.</p>
+      <p><strong>Comunidad y contacto.</strong> Si publicas un comentario, otros usuarios de Yomio pueden ver tu nombre de usuario y el contenido publicado. Si usas Contacto, guardamos el asunto, la categoría y el mensaje vinculados a tu cuenta para atender tu solicitud. Tratamos estos datos para prestar las funciones que solicitas y, según el motivo del contacto, por el interés legítimo de atender consultas y reclamaciones (art. 6.1.b y 6.1.f).</p>
+      <p><strong>Seguridad y funcionamiento.</strong> Los registros técnicos pueden incluir datos de red, fecha, resultado e identificador de petición. Los usamos por nuestro interés legítimo en proteger cuentas y el servicio, limitar abusos y diagnosticar errores. Por el mismo fundamento, registramos la fecha y versión de las condiciones para acreditar su aceptación (art. 6.1.f). Cuando sea exigible, tratamos datos para cumplir obligaciones legales (art. 6.1.c).</p>
+      <p><strong>Medición de uso.</strong> Si Google Analytics está habilitado, solo se carga con tu consentimiento (art. 6.1.a). Mide visitas y eventos como el inicio de sesión o el uso del seguimiento. Puedes rechazarlo y seguir utilizando Yomio.</p>
+    </section>
+    <section>
+      <h2>3. Proveedores y transferencias</h2>
+      <p>GitHub Pages aloja la web, la API se sirve desde infraestructura de OVHcloud y Neon aloja la base de datos. Brevo envía mensajes de servicio, como la bienvenida y la recuperación de contraseña. Si aceptas la analítica y está habilitada, Google Analytics puede recibir datos de navegación e identificadores de cookies.</p>
+      <p>Yomio consulta fuentes públicas como AniList, Kitsu y MangaDex para obtener metadatos, fechas y portadas. Si tu navegador solicita imágenes desde servidores externos, estos pueden recibir tu dirección IP y datos técnicos de la conexión.</p>
+      <p>Si un proveedor trata datos fuera del Espacio Económico Europeo, resultan aplicables las condiciones del RGPD sobre transferencias internacionales. Puedes pedir información acerca de los destinos y las garantías aplicables al contacto de privacidad.</p>
+    </section>
+    <section>
+      <h2>4. Conservación y seguridad</h2>
+      <p>Conservamos los datos de cuenta y seguimiento mientras mantengas la cuenta activa. Los mensajes de contacto se tratan para gestionar tu solicitud y los registros técnicos para investigar incidencias o abusos. Los plazos de conservación pueden depender de obligaciones legales y de los ciclos de borrado de las copias de seguridad.</p>
+      <p>Aplicamos controles de acceso a la cuenta y a los datos privados. El acceso a las notas y el seguimiento requiere autenticación y está limitado a la persona titular de la cuenta.</p>
+    </section>
+    <section id="account-deletion">
+      <h2>5. Eliminación de la cuenta</h2>
+      <p>Inicia sesión, abre Ajustes desde tu perfil y selecciona «Eliminar mi cuenta». Tras confirmar la eliminación, Yomio borra el perfil y sus datos asociados de la base de datos en uso. Las respuestas de otras personas a comentarios eliminados se conservan de forma independiente. La eliminación de la cuenta es irreversible.</p>
+    </section>
+    <section id="analytics">
+      <h2>6. Almacenamiento del navegador y cookies</h2>
+      <p>Yomio usa el almacenamiento local del navegador para mantener tu sesión, recordar el idioma y el tema que elijas y guardar tu elección de analítica. También usa el almacenamiento de sesión para mostrar avisos de autenticación. Puedes borrar estos datos desde el navegador. Si borras los de autenticación, tendrás que volver a iniciar sesión.</p>
+      <p>Si habilitas Google Analytics, Google puede usar las cookies <code>_ga</code> y <code>_ga_*</code> para distinguir navegadores y mantener el estado de sesión. Su duración predeterminada es de dos años. Puedes borrar las cookies desde los ajustes del navegador. La configuración de Yomio deniega el almacenamiento y la personalización publicitarios.</p>
+      <AnalyticsPreferences />
+    </section>
+    <section>
+      <h2>7. Tus derechos</h2>
+      <p>Puedes solicitar acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad cuando procedan. Para ejercerlos, escribe a <EmailContact address={privacyEmail} />. También puedes retirar el consentimiento de analítica desde esta página. La retirada afecta al tratamiento futuro.</p>
+      <p>Puedes presentar una reclamación ante tu autoridad de protección de datos. En España, puedes dirigirte a la <a href="https://www.aepd.es/derechos-y-deberes/ejerce-tus-derechos">Agencia Española de Protección de Datos</a>.</p>
+    </section>
+    <section>
+      <h2>8. Menores y cambios en esta política</h2>
+      <p>El uso por menores queda sujeto a los requisitos de edad y autorización de la legislación aplicable. Si tienes a tu cargo a un menor y quieres consultar el tratamiento de sus datos, escribe al contacto de privacidad.</p>
+      <p>Publicaremos las actualizaciones en esta página e informaremos de los cambios relevantes cuando corresponda.</p>
+    </section>
   </>;
+}
+
+function AnalyticsPreferences() {
+  const status = useSyncExternalStore(subscribeToAnalyticsConsent, analyticsConsentStatus);
+  if (status === "unavailable") return <p>La analítica opcional está desactivada.</p>;
+
+  return (
+    <div className="legal-analytics">
+      <p role="status">{status === "granted" ? "Analítica permitida." : status === "denied" ? "Analítica rechazada." : "Puedes elegir si permites la analítica."}</p>
+      <button type="button" className="ghost" onClick={() => setAnalyticsConsent(false)} disabled={status === "denied"}>Rechazar analítica</button>
+      <button type="button" className="ghost" onClick={() => setAnalyticsConsent(true)} disabled={status === "granted"}>Permitir analítica</button>
+    </div>
+  );
 }
 
 function LegalContent({ onSelectDocument }) {
   return <>
-    <section><h2>1. Titular del servicio</h2><p>Titular: <strong>{owner}</strong><br />Domicilio: {address}<br />Contacto: {email}</p><p className="legal-warning">Faltan los datos identificativos obligatorios del titular. Completa las variables legales antes de producción.</p></section>
-    <section><h2>2. Objeto y condiciones de uso</h2><p>Yomio permite organizar el seguimiento de anime, películas, manga y manhwa. La persona usuaria debe aportar información veraz, proteger sus credenciales y utilizar el servicio de forma lícita, sin abusar de la API ni vulnerar derechos de terceros.</p></section>
-    <section><h2>3. Propiedad intelectual</h2><p>La marca, interfaz y código propio de Yomio pertenecen a su titular o se usan bajo la licencia correspondiente. Los títulos, imágenes y metadatos de terceros pertenecen a sus respectivos titulares y se muestran con finalidad informativa.</p></section>
-    <section><h2>4. Disponibilidad y enlaces</h2><p>El servicio puede cambiar o interrumpirse por mantenimiento o causas técnicas. Los enlaces y datos procedentes de servicios externos no implican aprobación ni control sobre sus contenidos.</p></section>
-    <section><h2>5. Normas aplicables</h2><p>Estas condiciones se interpretarán conforme a la legislación aplicable al titular y a la persona consumidora. Antes de publicar, una revisión jurídica debe completar jurisdicción, identificación fiscal y mecanismos de reclamación que correspondan.</p></section>
+    <section>
+      <h2>1. Titular del servicio</h2>
+      <p>
+        Titular <strong>{owner}</strong><br />
+        {country && <>País de establecimiento {country}<br /></>}
+        {address && <>Dirección del titular {address}<br /></>}
+        Contacto <EmailContact address={email} />
+        {taxId && <><br />Identificación fiscal {taxId}</>}
+        {registry && <><br />Datos registrales {registry}</>}
+      </p>
+    </section>
+    <section>
+      <h2>2. Objeto y condiciones de uso</h2>
+      <p>Yomio permite organizar el seguimiento de anime, películas, manga y manhwa. Para usar las funciones de cuenta debes aceptar estas condiciones, aportar datos exactos, proteger tus credenciales y respetar los derechos de otras personas. Quedan prohibidos la suplantación, el acoso, la publicación de contenido ilícito y el abuso que afecte al servicio o a su API.</p>
+      <p>Si publicas contenido, conservas los derechos que te correspondan y autorizas a Yomio a alojarlo y mostrarlo a otros usuarios para prestar las funciones comunitarias. Puedes comunicar contenido ilícito o infracciones de derechos escribiendo al contacto del titular e indicando cómo localizar el contenido. Yomio podrá retirar contenido infractor o restringir una cuenta cuando sea necesario para proteger a otras personas o al servicio. Puedes usar el mismo contacto para pedir una revisión de la medida.</p>
+    </section>
+    <section>
+      <h2>3. Código, marca y contenidos de terceros</h2>
+      <p>El código y la documentación técnica propios de Yomio se publican bajo la <a href={licenseUrl}>licencia MIT</a>. La licencia permite la reutilización, incluida la comercial, con conservación de los avisos exigidos. El nombre, los logotipos y recursos gráficos de marca se reservan a sus titulares. Las dependencias, fuentes y los títulos, portadas y metadatos de terceros se rigen por sus propias licencias o condiciones.</p>
+    </section>
+    <section>
+      <h2>4. Disponibilidad y enlaces</h2>
+      <p>El servicio puede cambiar o interrumpirse temporalmente por mantenimiento o incidencias. Las fichas y fechas procedentes de terceros pueden variar o contener errores. Los sitios externos se rigen por sus propias condiciones.</p>
+      <p>Puedes dejar de usar Yomio y eliminar tu cuenta desde Ajustes. Publicaremos aquí los cambios de estas condiciones e informaremos de las modificaciones relevantes cuando corresponda.</p>
+    </section>
+    <section>
+      <h2>5. Legislación y reclamaciones</h2>
+      <p>Puedes plantear consultas o reclamaciones al contacto del titular. Se aplicarán la legislación y los tribunales competentes que correspondan, con respeto a los derechos imperativos de las personas consumidoras.</p>
+    </section>
     {onSelectDocument ? (
       <button className="legal-source" type="button" onClick={() => onSelectDocument("privacy")}><ExternalLink size={16} aria-hidden="true" /> Consultar política de privacidad</button>
     ) : (
