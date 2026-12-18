@@ -2,15 +2,19 @@ package com.code.DayTracker.repositories;
 
 import com.code.DayTracker.models.CatalogMedia;
 import com.code.DayTracker.models.MediaType;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long> {
+public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long>, JpaSpecificationExecutor<CatalogMedia> {
 
     Optional<CatalogMedia> findByAnilistId(Integer anilistId);
 
@@ -24,23 +28,29 @@ public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long
 
     List<CatalogMedia> findAllByStatusIgnoreCase(String status);
 
-    @Query("""
-            select media from CatalogMedia media
-            where (:type is null or media.type = :type)
-              and (:status is null or upper(media.status) = upper(:status))
-              and (:query is null or
-                lower(media.title) like lower(concat('%', :query, '%'))
-                or lower(media.titleEnglish) like lower(concat('%', :query, '%'))
-                or lower(media.titleNative) like lower(concat('%', :query, '%'))
-                or lower(media.titleLocalized) like lower(concat('%', :query, '%'))
-                or lower(media.aliases) like lower(concat('%', :query, '%'))
-              )
-            order by media.popularity desc, media.averageScore desc
-            """)
-    Page<CatalogMedia> search(
-            @Param("query") String query,
-            @Param("type") MediaType type,
-            @Param("status") String status,
-            Pageable pageable
-    );
+    default Page<CatalogMedia> search(String query, MediaType type, String status, Pageable pageable) {
+        Specification<CatalogMedia> filters = (media, criteriaQuery, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (type != null) {
+                predicates.add(builder.equal(media.get("type"), type));
+            }
+            if (status != null) {
+                predicates.add(builder.equal(builder.upper(media.get("status")), builder.upper(builder.literal(status))));
+            }
+            if (query != null) {
+                var pattern = builder.lower(builder.literal("%" + query + "%"));
+                predicates.add(builder.or(
+                        builder.like(builder.lower(media.get("title")), pattern),
+                        builder.like(builder.lower(media.get("titleEnglish")), pattern),
+                        builder.like(builder.lower(media.get("titleNative")), pattern),
+                        builder.like(builder.lower(media.get("titleLocalized")), pattern),
+                        builder.like(builder.lower(media.get("aliases")), pattern)
+                ));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        Pageable orderedPage = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "popularity", "averageScore"));
+        return findAll(filters, orderedPage);
+    }
 }

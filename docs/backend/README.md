@@ -68,7 +68,8 @@ La autenticación es stateless. El usuario se obtiene del contexto autenticado y
 | `/api/media/{mediaId}` | Notas, valoraciones y tendencias | Autenticado |
 | `/api/community` | Comentarios, reacciones y reportes | Autenticado |
 | `/api/recommendations` | Recomendaciones y preferencias | Autenticado |
-| `/actuator/health` | Salud sin detalles internos | Público |
+| `/actuator/health` | Estado de la API sin consultar PostgreSQL por defecto | Público |
+| `/actuator/health/liveness`, `/actuator/health/readiness` | Sondeos del proceso y disponibilidad de la API | Público |
 | `/actuator/*` | Métricas y otros endpoints expuestos | `ADMIN` |
 
 Esta tabla resume grupos de endpoints; los contratos concretos viven en los controladores y DTOs. No se publica todavía una especificación OpenAPI.
@@ -82,6 +83,7 @@ Spring carga de forma opcional el archivo `.env` de la raíz. Las variables prin
 | `DB_URL` | Sí | URL JDBC de PostgreSQL |
 | `DB_USERNAME` | Sí | Usuario de aplicación |
 | `DB_PASSWORD` | Sí | Contraseña de base de datos |
+| `DB_HEALTH_ENABLED` | No | `false`; activa la comprobación de PostgreSQL en `/actuator/health` cuando se necesita explícitamente |
 | `JWT_SECRET` | Sí | Firma JWT; mínimo 32 bytes |
 | `SERVER_PORT` | No | `8080` |
 | `JWT_EXPIRATION_MS` | No | `7200000` (2 horas) |
@@ -101,6 +103,8 @@ Spring carga de forma opcional el archivo `.env` de la raíz. Las variables prin
 El correo de bienvenida y el de recuperación se envían por HTTPS con Brevo tras confirmar la transacción. Si falta la clave o el remitente, no se envía correo. El transporte SMTP anterior y sus variables ya no se usan. Los fallos de entrega se registran sin destinatario, token ni respuesta del proveedor. La cola vive en memoria y no reintenta envíos. Si falla un correo de recuperación, se puede solicitar otro enlace.
 
 `application.properties` también expone opciones `CATALOG_*`, `ANILIST_*` y `KITSU_*` para programar y limitar las sincronizaciones externas.
+
+En despliegues con Neon, HikariCP permite cero conexiones inactivas, las libera tras aproximadamente un minuto y desactiva los sondeos JDBC de mantenimiento. Usa `/actuator/health` o `/actuator/health/liveness` para las comprobaciones periódicas de la plataforma, con `DB_HEALTH_ENABLED=false`. Para comprobar PostgreSQL de forma puntual, consulta un endpoint de catálogo. Un arranque en frío de Neon puede añadir latencia a la primera petición.
 
 ## Persistencia y migraciones
 
