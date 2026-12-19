@@ -3,6 +3,7 @@ package com.code.DayTracker.controllers;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,4 +61,16 @@ class AdminDashboardSecurityTests {
                         .with(user("administrator").roles("ADMIN")))
                 .andExpect(status().isNotFound());
     }
+    @Test
+    void chapterConfirmationRequiresAdministrator() throws Exception {
+        String body = """
+                {"chapter":12.5,"releaseAt":"2026-12-20T12:00:00Z","sourceUrl":"https://example.com/chapter"}
+                """;
+        mockMvc.perform(put("/api/admin/catalog/99/chapter-releases")
+                        .with(user("reader").roles("USER")).contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/tracks/releases?start=1000&end=2000"))
+                .andExpect(status().isUnauthorized());
+    }
+
 }

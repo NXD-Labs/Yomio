@@ -22,7 +22,9 @@ public record TrackedItemResponse(
         String notes,
         Instant createdAt,
         Instant updatedAt,
-        boolean favorite
+        boolean favorite,
+        String coverImage,
+        Integer anilistId
 ) {
     public static TrackedItemResponse from(TrackedItem item) {
         ReadingStatus effectiveStatus = effectiveStatus(item);
@@ -33,7 +35,8 @@ public record TrackedItemResponse(
                 item.getCatalogMedia() == null ? null : item.getCatalogMedia().getLatestReleasedUnit(),
                 item.getCatalogMedia() == null ? null : item.getCatalogMedia().getNextReleaseAt(),
                 item.getCatalogMedia() == null ? null : item.getCatalogMedia().getStatus(),
-                item.getTitle(),
+                item.getCatalogMedia() != null && item.getCatalogMedia().getTitleLocalized() != null
+                        ? item.getCatalogMedia().getTitleLocalized() : item.getTitle(),
                 item.getType(),
                 item.getCurrentChapter(),
                 item.getTotalChapters(),
@@ -45,7 +48,9 @@ public record TrackedItemResponse(
                 item.getNotes(),
                 item.getCreatedAt(),
                 item.getUpdatedAt(),
-                item.isFavorite()
+                item.isFavorite(),
+                item.getCatalogMedia() == null ? null : item.getCatalogMedia().getCoverImage(),
+                item.getCatalogMedia() == null ? null : item.getCatalogMedia().getAnilistId()
         );
     }
 

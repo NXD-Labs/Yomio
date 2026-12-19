@@ -147,7 +147,7 @@ export function CatalogMediaGrid({ type }) {
                 <h3>{media.titleLocalized || media.title}</h3>
                 {media.titleLocalized && media.titleLocalized !== media.title && <small>{media.title}</small>}
                 <p>{buildDetail(media, t)}</p>
-                {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).join(" / ")}</small>}
+                {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" / ")}</small>}
                 <button className="primary catalog-detail-button" onClick={() => useMedia(media)}>
                   <Plus size={14} /> {t("catalog.viewDetails")}
                 </button>
@@ -187,5 +187,5 @@ function buildDetail(media, t) {
     total ? `${total} ${video ? t("common.episodesShort") : t("common.chaptersShort")}` : latest != null ? `Último publicado: ${latest}` : null,
     media.averageScore ? `${media.averageScore}/100` : null
   ].filter(Boolean);
-  return parts.length ? parts.join(" - ") : media.status || t("common.anilistCatalog");
+  return parts.length ? parts.join(" - ") : (media.status ? t(`catalog.statuses.${media.status}`, { defaultValue: media.status }) : t("common.anilistCatalog"));
 }

@@ -22,6 +22,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      translator:
+        condition: service_started
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tracker}
       DB_USERNAME: ${POSTGRES_USER:-yomio}
@@ -39,11 +41,48 @@ services:
       CATALOG_RELEASING_REFRESH_PAGES: "10"
       CATALOG_MANHWA_REFRESH_PAGES: "10"
       CATALOG_REFRESH_PAGE_SIZE: "50"
+      RELEASE_SYNC_ENABLED: ${RELEASE_SYNC_ENABLED:-true}
+      RELEASE_SYNC_DISCOVERY_HOURS: ${RELEASE_SYNC_DISCOVERY_HOURS:-6}
+      RELEASE_SYNC_TICK_MS: ${RELEASE_SYNC_TICK_MS:-60000}
+      RELEASE_SYNC_BATCH_SIZE: ${RELEASE_SYNC_BATCH_SIZE:-20}
+      RELEASE_STREAM_MAX_CONNECTIONS: ${RELEASE_STREAM_MAX_CONNECTIONS:-200}
+      RELEASE_STREAM_MAX_PER_USER: ${RELEASE_STREAM_MAX_PER_USER:-4}
+      TRANSLATION_URL: ${TRANSLATION_URL:-http://translator:5000/translate}
+      TRANSLATION_API_KEY: ${TRANSLATION_API_KEY:-}
       ANILIST_MIN_INTERVAL_MS: "2100"
       ANILIST_RATE_LIMIT_RETRIES: "2"
       KITSU_REFRESH_PAGES: "3"
     expose:
       - "8080"
+    restart: unless-stopped
+
+  translator-models-init:
+    image: libretranslate/libretranslate:v1.11.0
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "mkdir -p /home/libretranslate/.local/share/argos-translate && chown -R libretranslate /home/libretranslate/.local/share"]
+    volumes:
+      - translation-models:/home/libretranslate/.local/share
+    restart: "no"
+
+  translator:
+    image: libretranslate/libretranslate:v1.11.0
+    depends_on:
+      translator-models-init:
+        condition: service_completed_successfully
+    environment:
+      LT_LOAD_ONLY: en,es,ja,ko
+      LT_DISABLE_WEB_UI: "true"
+      LT_THREADS: "2"
+    volumes:
+      - translation-models:/home/libretranslate/.local/share
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/languages', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 4m
     restart: unless-stopped
 
   frontend:
@@ -56,3 +95,4 @@ services:
 
 volumes:
   postgres-data:
+  translation-models:

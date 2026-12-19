@@ -1,4 +1,4 @@
-import { BookOpen, Search, Save, X } from "lucide-react";
+import { BookOpen, Info, Search, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -38,6 +38,7 @@ export function TrackingEditorModal() {
   const queryRef = useRef(null);
   const searchGeneration = useRef(0);
   const isMovie = form.type === "MOVIE";
+  const isAnime = form.type === "ANIME";
 
   useEffect(() => {
     if (!editorOpen) return undefined;
@@ -212,7 +213,7 @@ export function TrackingEditorModal() {
 
           {!isMovie && <div className="grid-2">
             <label>
-              {t("modal.currentChapter")}
+              {t(isAnime ? "modal.currentEpisode" : "modal.currentChapter")}
               <input
                 type="number"
                 inputMode="numeric"
@@ -225,21 +226,21 @@ export function TrackingEditorModal() {
             </label>
 
             <label>
-              {t("modal.totalChapters")}
+              {t(isAnime ? "modal.totalEpisodes" : "modal.totalChapters")}
               <input value={(form.catalogStatus?.toUpperCase() === "RELEASING" ? form.latestReleasedUnit : form.totalChapters || form.latestReleasedUnit) || t("common.noData")} readOnly />
             </label>
           </div>}
 
           <div className="grid-2">
             <label>
-              {t(isMovie ? "detail.status" : "modal.readingStatus")}
+              {t(isMovie || isAnime ? "modal.viewingStatus" : "modal.readingStatus")}
               <select value={form.readingStatus} onChange={(event) => updateReadingStatus(event.target.value)}>
                 {Object.keys(t("readingStatus", { returnObjects: true })).filter((statusKey) => {
                   if (statusKey === "PLAN_TO_READ") return false;
                   const releasing = form.catalogStatus?.toUpperCase() === "RELEASING";
                   return releasing ? statusKey !== "COMPLETED" : statusKey !== "UP_TO_DATE";
                 }).map((statusKey) => (
-                  <option key={statusKey} value={statusKey}>{t(`${isMovie ? "movieStatus" : "readingStatus"}.${statusKey}`)}</option>
+                  <option key={statusKey} value={statusKey}>{t(`${isMovie ? "movieStatus" : isAnime ? "viewingStatus" : "readingStatus"}.${statusKey}`)}</option>
                 ))}
               </select>
             </label>
@@ -272,6 +273,10 @@ export function TrackingEditorModal() {
           <Notice message={status} onClose={clearStatus} />
 
           <div className="tracking-form-actions">
+            {form.catalogMediaId && <button type="button" className="ghost" disabled={loading} onClick={() => {
+              closeEditor();
+              navigate(`/catalog/${form.type.toLowerCase()}/${form.catalogMediaId}`);
+            }}><Info size={18} /> {t("tracking.openDetails")}</button>}
             <button type="button" className="ghost" onClick={closeEditor} disabled={loading}>
               {t("common.cancel")}
             </button>

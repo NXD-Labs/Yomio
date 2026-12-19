@@ -38,6 +38,44 @@ class CatalogMediaRepositoryTests {
         assertThat(repository.search(title, MediaType.MANHWA, null, firstPage).isEmpty()).isTrue();
     }
 
+    @Autowired
+    CatalogChapterReleaseRepository chapterReleases;
+
+    @Test
+    void confirmedChapterDatesCanBeRescheduledAndAreFilteredByTitle() {
+        CatalogMedia manga = save(2_000_000_011, MediaType.MANGA, "Release test", "RELEASING", 10);
+        CatalogMedia manhwa = save(2_000_000_012, MediaType.MANHWA, "Other release test", "RELEASING", 10);
+        java.math.BigDecimal chapter = new java.math.BigDecimal("12.5");
+        java.time.Instant original = java.time.Instant.parse("2026-12-20T12:00:00Z");
+        java.time.Instant corrected = original.plusSeconds(86400);
+        chapterReleases.upsert(manga.getId(), chapter, original, "https://example.com/first");
+        chapterReleases.upsert(manga.getId(), chapter, corrected, "https://example.com/corrected");
+        chapterReleases.upsert(manhwa.getId(), chapter, original, "https://example.com/other");
+        assertThat(chapterReleases.findAllByCatalogMedia_IdInAndReleaseAtGreaterThanEqualAndReleaseAtLessThan(
+                java.util.List.of(manga.getId()), original, corrected.plusSeconds(1)))
+                .singleElement().satisfies(release -> {
+                    assertThat(release.getReleaseAt()).isEqualTo(corrected);
+                    assertThat(release.getSourceUrl()).isEqualTo("https://example.com/corrected");
+                });
+        chapterReleases.deleteByCatalogMedia_IdAndChapter(manga.getId(), chapter);
+        assertThat(chapterReleases.findAllByCatalogMedia_IdInAndReleaseAtGreaterThanEqualAndReleaseAtLessThan(
+                java.util.List.of(manga.getId()), original, corrected.plusSeconds(1))).isEmpty();
+    }
+
+    @Test
+    void releaseSnapshotUpdateRejectsStaleDataAndHandlesNullReleaseFields() {
+        CatalogMedia media = save(2_000_000_021, MediaType.ANIME, "Worker test", "RELEASING", 10);
+        var snapshot = repository.releaseSnapshots().stream().filter(row -> row.id().equals(media.getId())).findFirst().orElseThrow();
+        java.time.Instant date = java.time.Instant.parse("2026-12-19T12:00:00Z");
+        assertThat(repository.updateRelease(snapshot.id(), snapshot.lastSyncedAt(), snapshot.status(), null,
+                null, null, null, "RELEASING", 7, date, 12, null)).isEqualTo(1);
+        assertThat(repository.updateRelease(snapshot.id(), snapshot.lastSyncedAt(), snapshot.status(), null,
+                null, null, null, "RELEASING", 3, null, null, null)).isZero();
+        var updated = repository.releaseSnapshots().stream().filter(row -> row.id().equals(media.getId())).findFirst().orElseThrow();
+        assertThat(updated.latestUnit()).isEqualTo(7);
+        assertThat(updated.nextReleaseAt()).isEqualTo(date);
+    }
+
     private CatalogMedia save(int anilistId, MediaType type, String title, String status, int popularity) {
         CatalogMedia media = new CatalogMedia(anilistId, type);
         media.updateDetails(title, null, null, null, null, null, null, null, status,

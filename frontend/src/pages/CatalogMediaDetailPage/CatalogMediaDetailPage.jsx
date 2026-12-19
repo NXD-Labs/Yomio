@@ -10,14 +10,30 @@ import { apiRequest } from "../../services/api";
 import "./CatalogMediaDetailPage.css";
 
 export function CatalogMediaDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id, type } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { token } = useAuth();
-  const { form, setForm, saveItem, addToWishlist, status, clearStatus, loading } = useTracker();
+  const { token, isAdmin } = useAuth();
+  const { form, setForm, saveItem, addToWishlist, status, clearStatus, loading, releaseUpdates } = useTracker();
   const [media, setMedia] = useState(location.state?.media ?? null);
+  const [localizedDescription, setLocalizedDescription] = useState(null);
+  const [translationPending, setTranslationPending] = useState(false);
+  const spanish = i18n.resolvedLanguage?.startsWith("es");
+  useEffect(() => {
+    let active = true;
+    setLocalizedDescription(null);
+    setTranslationPending(Boolean(spanish && token));
+    if (spanish && token) {
+      apiRequest(`/api/catalog-localization/${id}`, { timeoutMs: 65000 }, token)
+        .then(data => { if (active) setLocalizedDescription(data.description); })
+        .catch(() => {})
+        .finally(() => { if (active) setTranslationPending(false); });
+    }
+    return () => { active = false; };
+  }, [id, token, spanish]);
   const [detailLoading, setDetailLoading] = useState(!location.state?.media);
+  const observedReleaseVersion = useRef(releaseUpdates.version);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const registerButtonRef = useRef(null);
@@ -36,6 +52,17 @@ export function CatalogMediaDetailPage() {
   useEffect(() => {
     if (media) setForm(createTrackForm(media));
   }, [media, setForm]);
+
+  useEffect(() => {
+    if (releaseUpdates.version === observedReleaseVersion.current || registrationOpen) return;
+    observedReleaseVersion.current = releaseUpdates.version;
+    if (!releaseUpdates.reconnect && !releaseUpdates.ids.includes(Number(id))) return;
+    let active = true;
+    apiRequest(`/api/catalog/${id}`, {}, token)
+      .then(data => { if (active) setMedia(data); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [releaseUpdates, id, token, registrationOpen]);
 
   useEffect(() => {
     if (!registrationOpen) return undefined;
@@ -162,8 +189,9 @@ export function CatalogMediaDetailPage() {
           <h2>{media.titleLocalized || media.title}</h2>
           {media.titleLocalized && media.titleLocalized !== media.title && <p className="media-detail-original-title">{media.title}</p>}
           <p className="media-detail-meta">{buildMetadata(media, t)}</p>
-          {media.genres?.length > 0 && <p className="media-detail-genres">{media.genres.join(" · ")}</p>}
-          {media.description && <p className="media-detail-description">{media.description}</p>}
+          {media.genres?.length > 0 && <p className="media-detail-genres">{media.genres.map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" · ")}</p>}
+          {(media.description || (spanish && localizedDescription)) && <p className="media-detail-description">{spanish && localizedDescription ? localizedDescription : media.description}</p>}
+          {spanish && media.description && !localizedDescription && <small>{t(translationPending ? "detail.translating" : "detail.originalDescription")}</small>}
         </div>
       </section>
 
@@ -184,6 +212,8 @@ export function CatalogMediaDetailPage() {
         </div>
         {!registrationOpen && <Notice message={status} onClose={clearStatus} />}
       </section>
+
+      {isAdmin && ["MANGA", "MANHWA"].includes(media.type) && <ChapterReleaseEditor key={media.id} mediaId={media.id} token={token} />}
 
       {registrationOpen && (
         <div className="registration-backdrop" role="presentation" onMouseDown={(event) => {
@@ -296,6 +326,78 @@ function mediaTypeLabel(type, t) {
 function buildMetadata(media, t) {
   const video = media.type === "ANIME" || media.type === "MOVIE";
   const total = video ? media.episodes : media.chapters;
-  return [media.startYear || media.seasonYear, total && media.type !== "MOVIE" ? `${total} ${video ? t("common.episodesShort") : t("common.chaptersShort")}` : null, media.status, media.averageScore ? `${media.averageScore}/100` : null]
+  return [media.startYear || media.seasonYear, total && media.type !== "MOVIE" ? `${total} ${video ? t("common.episodesShort") : t("common.chaptersShort")}` : null, media.status ? t(`catalog.statuses.${media.status}`, { defaultValue: media.status }) : null, media.averageScore ? `${media.averageScore}/100` : null]
     .filter(Boolean).join(" · ");
+}
+
+function ChapterReleaseEditor({ mediaId, token }) {
+  const { t } = useTranslation();
+  const [chapter, setChapter] = useState("");
+  const [date, setDate] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState([]);
+  const adminPath = `/api/admin/catalog/${mediaId}/chapter-releases`;
+
+  useEffect(() => {
+    let active = true;
+    apiRequest(adminPath, {}, token).then(data => { if (active) setConfirmed(data); })
+      .catch(error => { if (active) setMessage(error.message); });
+    return () => { active = false; };
+  }, [adminPath, token]);
+
+  function selectRelease(release) {
+    const localDate = new Date(release.releaseAt);
+    localDate.setMinutes(localDate.getMinutes() - localDate.getTimezoneOffset());
+    setChapter(release.unit);
+    setDate(localDate.toISOString().slice(0, 16));
+    setSourceUrl(release.sourceUrl);
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiRequest(adminPath, {
+        method: "PUT", body: JSON.stringify({ chapter: Number(chapter), releaseAt: new Date(date).toISOString(), sourceUrl })
+      }, token);
+      setConfirmed(await apiRequest(adminPath, {}, token));
+      setMessage(t("calendar.chapterSaved"));
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelRelease() {
+    if (!chapter || !window.confirm(t("calendar.confirmCancelChapter", { chapter }))) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiRequest(`${adminPath}?chapter=${encodeURIComponent(chapter)}`, { method: "DELETE" }, token);
+      setConfirmed(await apiRequest(adminPath, {}, token));
+      setMessage(t("calendar.chapterCancelled"));
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="panel stack">
+    <h2>{t("calendar.manageChapters")}</h2>
+    <p>{t("calendar.manageChaptersHint")}</p>
+    {confirmed.length > 0 && <div className="list">{confirmed.map(release => <button key={release.unit} className="ghost" type="button" onClick={() => selectRelease(release)}>
+      {t("calendar.chapter", { number: release.unit })} · {new Date(release.releaseAt).toLocaleString()}
+    </button>)}</div>}
+    <form className="stack" onSubmit={save}>
+      <div className="grid-2">
+        <label>{t("detail.chapter")}<input type="number" min="0" max="9999999" step="0.001" value={chapter} onChange={event => setChapter(event.target.value)} required /></label>
+        <label>{t("calendar.releaseDate")}<input type="datetime-local" value={date} onChange={event => setDate(event.target.value)} required /></label>
+      </div>
+      <label>{t("calendar.officialSource")}<input type="url" maxLength={1000} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} placeholder="https://" required /></label>
+      <div className="tracking-form-actions">
+        <button className="ghost" type="button" disabled={busy || !chapter} onClick={cancelRelease}>{t("calendar.cancelChapter")}</button>
+        <button className="primary" disabled={busy}>{t("common.save")}</button>
+      </div>
+      {message && <p role="status">{message}</p>}
+    </form>
+  </section>;
 }

@@ -451,3 +451,6 @@
     font-size: 0.62rem;
   }
 }
+
+.release-source-link { display: inline-block; margin: 4px 8px 8px; font-size: .78rem; color: var(--color-primary-strong); }
+.release-source-note { color: var(--color-text-secondary); font-size: .85rem; }

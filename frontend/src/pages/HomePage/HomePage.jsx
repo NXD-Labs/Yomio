@@ -28,12 +28,12 @@ export function HomePage() {
   return (
     <div className="page-stack">
       {initialLoading ? <LoadingSkeleton variant="stats" count={6} label={t("common.loading")} /> : <section className="stats-grid">
-        <StatCard icon={BarChart3} label={t("home.stats.anime")} value={stats.anime} detail={t("home.stats.inProgress", { count: stats.inProgress })} />
-        <StatCard icon={BookOpen} label={t("home.stats.manga")} value={stats.manga} detail={t("home.stats.finished", { count: stats.finished })} />
-        <StatCard icon={BookOpen} label={t("home.stats.manhwa")} value={stats.manhwa} detail={t("home.stats.inProgress", { count: stats.inProgress })} />
-        <StatCard icon={Film} label={t("home.stats.movies")} value={stats.movies} detail={t("home.stats.inProgress", { count: stats.inProgress })} />
-        <StatCard icon={Check} label={t("home.stats.completed")} value={stats.finished} detail={t("home.stats.closedEntries")} />
-        <StatCard icon={Sparkles} label={t("home.stats.averageScore")} value={stats.averageScore} detail={t("home.stats.outOfTen")} />
+        <StatCard icon={BarChart3} to="/tracking?type=ANIME" label={t("home.stats.anime")} value={stats.anime} detail={t("home.stats.inProgress", { count: stats.animeInProgress })} />
+        <StatCard icon={BookOpen} to="/tracking?type=MANGA" label={t("home.stats.manga")} value={stats.manga} detail={t("home.stats.inProgress", { count: stats.mangaInProgress })} />
+        <StatCard icon={BookOpen} to="/tracking?type=MANHWA" label={t("home.stats.manhwa")} value={stats.manhwa} detail={t("home.stats.inProgress", { count: stats.manhwaInProgress })} />
+        <StatCard icon={Film} to="/tracking?type=MOVIE" label={t("home.stats.movies")} value={stats.movies} detail={t("home.stats.inProgress", { count: stats.moviesInProgress })} />
+        <StatCard icon={Check} to="/tracking?status=COMPLETED" label={t("home.stats.completed")} value={stats.finished} detail={t("home.stats.closedEntries")} />
+        <StatCard icon={Sparkles} to="/tracking?sort=score" label={t("home.stats.averageScore")} value={stats.averageScore} detail={t("home.stats.outOfTen")} />
       </section>}
 
       <section className="home-overview-grid">

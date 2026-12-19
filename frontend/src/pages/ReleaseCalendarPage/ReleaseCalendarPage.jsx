@@ -1,6 +1,8 @@
 import { CalendarClock, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { apiRequest } from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 import { Link } from "react-router-dom";
 import { Notice } from "../../components/Notice/Notice";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -43,7 +45,7 @@ function getLocale(language) {
 
 export function ReleaseCalendarPage({ compact = false }) {
   const { t, i18n } = useTranslation();
-  const { items, initialLoading, status, clearStatus } = useTracker();
+  const { items, initialLoading, status, clearStatus, releaseUpdates } = useTracker();
   const today = useMemo(() => {
     const value = new Date();
     value.setHours(0, 0, 0, 0);
@@ -51,16 +53,60 @@ export function ReleaseCalendarPage({ compact = false }) {
   }, []);
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(new Date()));
+  const { token } = useAuth();
+  const [schedule, setSchedule] = useState(null);
+  const [scheduleError, setScheduleError] = useState(false);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleVersion, setScheduleVersion] = useState(releaseUpdates.version);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (!document.hidden) setRefreshVersion(version => version + 1); }, 30 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const calendarDays = useMemo(() => getCalendarDays(visibleMonth), [visibleMonth]);
+  const firstDay = calendarDays[0];
+  const lastDay = calendarDays[calendarDays.length - 1];
+  const scheduleKey = items.filter(item => item.catalogMediaId && item.readingStatus !== "DROPPED").map(item => item.catalogMediaId).sort().join(",");
+  useEffect(() => {
+    if (releaseUpdates.reconnect || releaseUpdates.ids.some(id => items.some(item => item.catalogMediaId === id))) {
+      setScheduleVersion(releaseUpdates.version);
+    }
+  }, [releaseUpdates, items]);
+  useEffect(() => {
+    if (!token || initialLoading) return;
+    let active = true;
+    const controller = new AbortController();
+    setSchedule(null);
+    setScheduleError(false);
+    if (!scheduleKey) { setScheduleLoading(false); return; }
+    setScheduleLoading(true);
+    const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1);
+    apiRequest(`/api/tracks/releases?start=${firstDay.getTime() / 1000}&end=${end.getTime() / 1000}`, { signal: controller.signal, timeoutMs: 60000 }, token)
+      .then(data => { if (active) { setSchedule(data.events); setScheduleError(!data.animeAvailable); } })
+      .catch(() => { if (active) setScheduleError(true); })
+      .finally(() => { if (active) setScheduleLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [token, initialLoading, firstDay, lastDay, scheduleKey, scheduleVersion, refreshVersion]);
   const locale = getLocale(i18n.resolvedLanguage);
 
-  const events = useMemo(() => items
+  const events = useMemo(() => {
+    const upcoming = items
     .filter((item) => item.catalogStatus === "RELEASING"
       && item.nextReleaseAt
+      && item.type === "ANIME" && (schedule === null || scheduleError)
       && item.readingStatus !== "COMPLETED"
       && item.readingStatus !== "DROPPED")
-    .map((item) => ({ ...item, releaseDate: new Date(item.nextReleaseAt) }))
-    .filter((item) => !Number.isNaN(item.releaseDate.getTime()) && item.releaseDate >= today)
-    .sort((left, right) => left.releaseDate - right.releaseDate), [items, today]);
+    .map((item) => ({ ...item, eventId: `${item.id}-${item.nextReleaseAt}`, releaseDate: new Date(item.nextReleaseAt) }))
+    .filter((item) => !Number.isNaN(item.releaseDate.getTime()) && item.releaseDate >= today);
+    const confirmed = (schedule || []).flatMap(episode => {
+      const item = items.find(candidate => candidate.catalogMediaId === episode.catalogMediaId && candidate.readingStatus !== "DROPPED");
+      if (!item) return [];
+      const parsed = new Date(episode.releaseAt);
+      const releaseDate = episode.dateOnly ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()) : parsed;
+      return [{ ...item, eventId: `${item.id}-${episode.unit}-${episode.releaseAt}`, releaseDate, nextReleaseAt: releaseDate.toISOString(), number: episode.unit, sourceUrl: episode.sourceUrl, sourceName: episode.sourceName, dateOnly: episode.dateOnly }];
+    });
+    return [...upcoming, ...confirmed].sort((a, b) => a.releaseDate - b.releaseDate);
+  }, [items, today, schedule, scheduleError]);
 
   const eventsByDate = useMemo(() => events.reduce((calendar, event) => {
     const key = toDateKey(event.releaseDate);
@@ -70,7 +116,6 @@ export function ReleaseCalendarPage({ compact = false }) {
     return calendar;
   }, new Map()), [events]);
 
-  const calendarDays = useMemo(() => getCalendarDays(visibleMonth), [visibleMonth]);
   const selectedEvents = eventsByDate.get(selectedDateKey) || [];
   const selectedDate = useMemo(() => {
     const [year, month, day] = selectedDateKey.split("-").map(Number);
@@ -104,8 +149,9 @@ export function ReleaseCalendarPage({ compact = false }) {
   }
 
   function releaseLabel(event) {
-    const number = event.latestReleasedUnit == null ? null : event.latestReleasedUnit + 1;
+    const number = event.sourceName ? event.number : event.number ?? (event.latestReleasedUnit == null ? null : event.latestReleasedUnit + 1);
     const isEpisode = event.type === "ANIME" || event.type === "MOVIE";
+    if (event.sourceName === "NAVER WEBTOON (FREE)") return t("calendar.freeChapter", { number });
     if (number == null) return t(isEpisode ? "calendar.newEpisode" : "calendar.newChapter");
     return t(isEpisode ? "calendar.episode" : "calendar.chapter", { number });
   }
@@ -120,6 +166,8 @@ export function ReleaseCalendarPage({ compact = false }) {
         <span className="release-timezone"><Clock3 size={16} /> {t("calendar.localTime")}</span>
       </header>
 
+      {!compact && items.some(item => ["MANGA", "MANHWA"].includes(item.type) && !item.finished) && <p className="release-source-note">{t("calendar.chapterAvailability")}</p>}
+      {scheduleError && <p role="status">{t("calendar.scheduleUnavailable")}</p>}
       <Notice message={status} onClose={clearStatus} />
 
       <div className="release-calendar-layout">
@@ -141,7 +189,7 @@ export function ReleaseCalendarPage({ compact = false }) {
             {weekdays.map((weekday) => <span key={weekday}>{weekday}</span>)}
           </div>
 
-          {initialLoading && items.length === 0 ? (
+          {(initialLoading && items.length === 0) || (scheduleLoading && events.length === 0) ? (
             <LoadingSkeleton variant="calendar" compact={compact} label={t("common.loading")} />
           ) : (
             <div className="release-month-grid">
@@ -167,7 +215,7 @@ export function ReleaseCalendarPage({ compact = false }) {
                     <span className="release-day-number">{date.getDate()}</span>
                     <span className="release-day-events" aria-hidden="true">
                       {dayEvents.slice(0, 2).map((event) => (
-                        <span key={event.id} className={`release-marker type-${event.type.toLowerCase()}`}>
+                        <span key={event.eventId} className={`release-marker type-${event.type.toLowerCase()}`}>
                           <span className="release-label">{event.title}</span>
                         </span>
                       ))}
@@ -177,7 +225,7 @@ export function ReleaseCalendarPage({ compact = false }) {
                       <span className="release-tooltip" role="tooltip" id={`release-tooltip-${dateKey}`}>
                         <strong>{dateLabel}</strong>
                         {dayEvents.map((event) => (
-                          <span key={event.id}><b>{event.title}</b><span>{releaseLabel(event)} · {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(event.releaseDate)}</span></span>
+                          <span key={event.eventId}><b>{event.title}</b><span>{releaseLabel(event)}{!event.dateOnly && ` · ${new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(event.releaseDate)}`}</span></span>
                         ))}
                       </span>
                     )}
@@ -197,16 +245,19 @@ export function ReleaseCalendarPage({ compact = false }) {
           {selectedEvents.length > 0 ? (
             <div className="release-agenda-list">
               {selectedEvents.map((event) => (
-                <Link key={event.id} className="release-agenda-item" to={`/catalog/${event.type.toLowerCase()}/${event.catalogMediaId}`} aria-label={t("calendar.openTitle", { title: event.title })}>
+                <div key={event.eventId}>
+                <Link className="release-agenda-item" to={`/catalog/${event.type.toLowerCase()}/${event.catalogMediaId}`} aria-label={t("calendar.openTitle", { title: event.title })}>
                   <span className={`release-type-mark type-${event.type.toLowerCase()}`} aria-hidden="true" />
                   <span className="release-agenda-copy">
                     <strong>{event.title}</strong>
                     <span>{releaseLabel(event)}</span>
                   </span>
                   <time dateTime={event.nextReleaseAt}>
-                    {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(event.releaseDate)}
+                    {event.dateOnly ? t("calendar.dateOnly") : new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(event.releaseDate)}
                   </time>
                 </Link>
+                {event.sourceUrl && <a className="release-source-link" href={event.sourceUrl} target="_blank" rel="noopener noreferrer">{event.sourceName === "NAVER WEBTOON (FREE)" ? t("calendar.naverFreeSource") : event.sourceName || t("calendar.officialSource")}</a>}
+                </div>
               ))}
             </div>
           ) : (

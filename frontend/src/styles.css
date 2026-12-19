@@ -1490,3 +1490,15 @@ textarea {
     width: 100%;
   }
 }
+
+.track-cover { display: grid; place-items: center; flex: 0 0 66px; width: 66px; height: 94px; border-radius: 7px; overflow: hidden; background: var(--color-primary-soft); color: var(--color-primary-strong); }
+.track-cover img { width: 100%; height: 100%; object-fit: cover; }
+.track-title-link { color: inherit; text-decoration: none; }
+.track-title-link:hover { text-decoration: underline; }
+.media-pill.type-anime { background: #d7ecff; color: #174e85; }
+.media-pill.type-manga { background: #d9f1e4; color: #165a41; }
+.media-pill.type-manhwa { background: #f0defa; color: #723692; }
+.media-pill.type-movie { background: #ffebcf; color: #8a4c13; }
+.stat-card-link { color: inherit; text-decoration: none; cursor: pointer; transition: border-color .2s, transform .2s; }
+.stat-card-link:hover { border-color: var(--color-primary-strong); transform: translateY(-2px); }
+.stat-card-link:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 3px; }

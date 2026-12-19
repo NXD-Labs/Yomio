@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiRequest } from "../services/api";
+import { apiRequest, readReleaseStream } from "../services/api";
 import { trackEvent } from "../services/analytics";
 import { useAuth } from "./AuthContext";
 
@@ -33,6 +33,126 @@ export function TrackerProvider({ children }) {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const trackingState = useRef({ items, wishlistItems, loading, initialLoading });
+  trackingState.current = { items, wishlistItems, loading, initialLoading };
+  const [releaseUpdates, setReleaseUpdates] = useState({ version: 0, ids: [], reconnect: false });
+
+  useEffect(() => {
+    if (!isAuthenticated || !token) return undefined;
+    let active = true;
+    let stream;
+    let retryTimer;
+    let refreshTimer;
+    let hiddenTimer;
+    let retryDelay = 30_000;
+    let pendingIds = new Set();
+    let refreshAll = false;
+    let refreshing = false;
+    const lifecycle = new AbortController();
+
+    function queueRefresh(ids, reconnect = false) {
+      if (!active) return;
+      ids.forEach(id => pendingIds.add(id));
+      refreshAll ||= reconnect;
+      if (ids.length || reconnect) {
+        setReleaseUpdates(previous => ({ version: previous.version + 1, ids, reconnect }));
+      }
+      if (!refreshing && refreshTimer === undefined) refreshTimer = window.setTimeout(flush, 500);
+    }
+
+    async function flush() {
+      refreshTimer = undefined;
+      if (!active) return;
+      const current = trackingState.current;
+      if (current.loading || current.initialLoading) {
+        refreshTimer = window.setTimeout(flush, 1000);
+        return;
+      }
+      const ids = pendingIds;
+      const all = refreshAll;
+      pendingIds = new Set();
+      refreshAll = false;
+      refreshing = true;
+      const requests = [];
+      let retryAfterMutation = false;
+      const options = { signal: lifecycle.signal };
+      if (all || current.items.some(item => ids.has(item.catalogMediaId))) {
+        requests.push(apiRequest("/api/tracks", options, token).then(data => {
+          if (active && !trackingState.current.loading && trackingState.current.items === current.items) setItems(data);
+          else if (active) { refreshAll = true; retryAfterMutation = true; }
+        }));
+      }
+      if (all || current.wishlistItems.some(item => ids.has(item.catalogMediaId))) {
+        requests.push(apiRequest("/api/wishlist", options, token).then(data => {
+          if (active && !trackingState.current.loading && trackingState.current.wishlistItems === current.wishlistItems) setWishlistItems(data);
+          else if (active) { refreshAll = true; retryAfterMutation = true; }
+        }));
+      }
+      try {
+        const results = await Promise.allSettled(requests);
+        if (active && results.some(result => result.status === "rejected")) {
+          // Reconcile on the next release event or stream reconnection, without REST polling.
+          refreshAll = true;
+        }
+      } finally {
+        refreshing = false;
+        if (active && (pendingIds.size || retryAfterMutation)) refreshTimer = window.setTimeout(flush, 500);
+      }
+    }
+
+    function connect() {
+      retryTimer = undefined;
+      if (!active || document.hidden || stream) return;
+      const connection = new AbortController();
+      stream = connection;
+      readReleaseStream(token, connection.signal, (event, data) => {
+        if (!active || connection.signal.aborted) return;
+        if (event === "ready") {
+          retryDelay = 30_000;
+          queueRefresh([], true);
+        } else if (event === "release-updated") {
+          try {
+            const ids = JSON.parse(data);
+            if (Array.isArray(ids)) queueRefresh(ids.filter(Number.isSafeInteger));
+          } catch { /* An incomplete or malformed event is ignored. */ }
+        }
+      }).catch(() => {}).finally(() => {
+        if (stream !== connection) return;
+        stream = undefined;
+        if (active && !document.hidden) {
+          retryTimer = window.setTimeout(connect, retryDelay + Math.random() * 5000);
+          retryDelay = Math.min(retryDelay * 2, 15 * 60_000);
+        }
+      });
+    }
+
+    function visibilityChanged() {
+      window.clearTimeout(hiddenTimer);
+      if (document.hidden) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+        // Brief tab changes reuse the existing connection; idle background tabs eventually release it.
+        hiddenTimer = window.setTimeout(() => {
+          stream?.abort();
+          stream = undefined;
+        }, 60_000);
+      } else {
+        connect();
+      }
+    }
+
+    document.addEventListener("visibilitychange", visibilityChanged);
+    connect();
+    return () => {
+      active = false;
+      lifecycle.abort();
+      stream?.abort();
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(refreshTimer);
+      window.clearTimeout(hiddenTimer);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [isAuthenticated, token]);
 
   useEffect(() => {
     let active = true;
@@ -56,7 +176,8 @@ export function TrackerProvider({ children }) {
     const manhwa = items.filter((item) => item.type === "MANHWA");
     const movies = items.filter((item) => item.type === "MOVIE");
     const finished = items.filter((item) => item.finished);
-    const inProgress = items.filter((item) => !item.finished);
+    const isInProgress = item => ["READING", "UP_TO_DATE"].includes(item.readingStatus);
+    const inProgress = items.filter(isInProgress);
     const scored = items.filter((item) => item.score !== null && item.score !== undefined);
     const averageScore = scored.length
       ? (scored.reduce((total, item) => total + item.score, 0) / scored.length).toFixed(1)
@@ -67,6 +188,10 @@ export function TrackerProvider({ children }) {
       manga: manga.length,
       manhwa: manhwa.length,
       movies: movies.length,
+      animeInProgress: anime.filter(isInProgress).length,
+      mangaInProgress: manga.filter(isInProgress).length,
+      manhwaInProgress: manhwa.filter(isInProgress).length,
+      moviesInProgress: movies.filter(isInProgress).length,
       finished: finished.length,
       inProgress: inProgress.length,
       averageScore
@@ -374,6 +499,7 @@ export function TrackerProvider({ children }) {
     clearStatus,
     loading,
     initialLoading,
+    releaseUpdates,
     loadItems,
     loadWishlist,
     addToWishlist,
@@ -393,7 +519,7 @@ export function TrackerProvider({ children }) {
     openNewTracking,
     closeEditor,
     resetForm
-  }), [items, wishlistItems, stats, recommendations, form, editingId, editorOpen, status, loading, initialLoading, isAdmin, t]);
+  }), [items, wishlistItems, stats, recommendations, form, editingId, editorOpen, status, loading, initialLoading, releaseUpdates, isAdmin, token, t]);
 
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
 }

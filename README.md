@@ -152,3 +152,10 @@ Mantén los cambios pequeños, acompaña cualquier modificación de esquema con 
 El código y la documentación técnica propios de Yomio se distribuyen bajo la [licencia MIT](LICENSE). Puedes reutilizarlos y redistribuirlos, incluso comercialmente, conservando el aviso de copyright y el texto de la licencia en las copias o partes sustanciales.
 
 El nombre y los logotipos de Yomio, sus ilustraciones y demás recursos gráficos de marca quedan fuera de esta licencia. Para redistribuir una variante con identidad propia, sustituye estos recursos. Las dependencias, fuentes, portadas, imágenes y metadatos de terceros se rigen por sus propias licencias o condiciones.
+
+
+### Calendario de publicaciones y fichas en español
+
+- El calendario personal consulta los episodios fechados en AniList para las obras seguidas y muestra las fechas en la zona horaria del dispositivo.
+- El calendario de manga y manhwa consulta automáticamente los enlaces editoriales de AniList, las fechas originales y los anuncios de apertura gratuita de NAVER WEBTOON, los episodios fechados de WEBTOON internacional, los anuncios de MANGA Plus y las publicaciones identificadas por grupos editoriales oficiales de MangaUpdates. Los enlaces editoriales directos tienen preferencia y cada fecha conserva su atribución. Los avisos editoriales de acceso gratuito se muestran con fecha coreana y hora sin confirmar. No se estiman fechas futuras a partir de la cadencia histórica. V12 conserva el registro editorial manual como respaldo, sin necesidad de intervención para las fuentes automáticas.
+- Las sinopsis en español usan las disponibles en MangaDex y, en su defecto, LibreTranslate 1.11.0 con modelos de inglés, español, japonés y coreano. `docker compose up -d translator` prepara el volumen y arranca el servicio; Compose conecta la API a `http://translator:5000/translate` automáticamente. El backend ejecutado fuera de Docker usa `http://localhost:5000/translate`. Para un despliegue independiente de la API, configura `TRANSLATION_URL` con la URL privada del traductor y `TRANSLATION_API_KEY` únicamente si el proveedor lo exige. Si falla la traducción, se conserva la sinopsis original.
