@@ -33,7 +33,7 @@ class TrackedItemServiceTests {
         tracks = mock(TrackedItemRepository.class);
         users = mock(UserRepository.class);
         catalog = mock(CatalogMediaRepository.class);
-        service = new TrackedItemService(tracks, users, catalog);
+        service = new TrackedItemService(tracks, users, catalog, mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
     @Test

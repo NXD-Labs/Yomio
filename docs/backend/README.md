@@ -63,6 +63,7 @@ La autenticación es stateless. El usuario se obtiene del contexto autenticado y
 | `/api/account` | Perfil y eliminación de cuenta | Autenticado |
 | `/api/catalog` | Consulta y detalle del catálogo | Lectura pública |
 | `/api/catalog/refresh*` | Actualización del catálogo | `ADMIN` |
+| `/api/releases/events` | Canal SSE de cambios de publicación | Autenticado |
 | `/api/tracks` | Seguimiento de obras y progreso | Autenticado |
 | `/api/wishlist` | Pendientes y transición a seguimiento | Autenticado |
 | `/api/media/{mediaId}` | Notas, valoraciones y tendencias | Autenticado |
@@ -105,6 +106,95 @@ El correo de bienvenida y el de recuperación se envían por HTTPS con Brevo tra
 `application.properties` también expone opciones `CATALOG_*`, `ANILIST_*` y `KITSU_*` para programar y limitar las sincronizaciones externas.
 
 En despliegues con Neon, HikariCP permite cero conexiones inactivas, las libera tras aproximadamente un minuto y desactiva los sondeos JDBC de mantenimiento. Usa `/actuator/health` o `/actuator/health/liveness` para las comprobaciones periódicas de la plataforma, con `DB_HEALTH_ENABLED=false`. Para comprobar PostgreSQL de forma puntual, consulta un endpoint de catálogo. Un arranque en frío de Neon puede añadir latencia a la primera petición.
+
+## Sincronización de publicaciones y SSE
+
+`ReleaseSyncWorker` ejecuta la sincronización de estrenos en segundo plano. `ReleaseSyncStore` contiene el acceso a PostgreSQL y el evento `ReleaseCatalogChanged` comunica los identificadores públicos modificados al servicio `ReleaseEventStream`. El refresco semanal sigue dedicado al catálogo general.
+
+```mermaid
+flowchart LR
+    W[ReleaseSyncWorker] --> P[AniList / MangaDex]
+    W --> S[ReleaseSyncStore]
+    S --> DB[(PostgreSQL)]
+    W --> E[ReleaseCatalogChanged]
+    E --> SSE[ReleaseEventStream]
+    SSE --> R[React]
+    R -->|REST autenticado| DBAPI[API de seguimiento]
+    DBAPI --> DB
+```
+
+El worker carga una proyección de títulos en publicación, anunciados y en pausa cada seis horas. Conserva los próximos vencimientos en memoria, revisa hasta veinte títulos por turno y prioriza estrenos cercanos. Agrupa identificadores en AniList y confirma capítulos disponibles consultando el feed de MangaDex cuando existe una identidad coincidente. Las obras terminadas o canceladas salen de la planificación. Las fechas futuras de manga y manhwa requieren una fuente editorial confirmada. La disponibilidad que ofrece MangaDex depende de su cobertura.
+
+| Situación | Intervalo previsto |
+| --- | --- |
+| Anime con fecha próxima | Primera consulta cinco minutos después de la fecha anunciada y reintentos cada quince minutos durante las dos horas siguientes |
+| Anime en publicación sin fecha cercana | Hasta seis horas |
+| Manga y manhwa en publicación | Tres horas |
+| Obra anunciada o en pausa | Veinticuatro horas, antes si dispone de fecha próxima |
+| Fallo de AniList o HTTP 429 de MangaDex | Reintento después de una hora, con control independiente para ambos proveedores |
+| Respuesta incompleta o fallo de un título | Tres horas |
+
+Los intervalos dependen del tamaño de la cola y de la disponibilidad de los proveedores. Los accesos HTTP ocurren fuera de las transacciones. El worker agrupa exclusivamente los cambios y comprueba la proyección anterior al escribir, para descartar respuestas obsoletas de trabajos concurrentes. Tras persistir, publica un evento con los identificadores. La exploración también comunica los cambios de publicaciones detectados en el catálogo desde la última lectura, por ejemplo tras un refresco general. El recorrido periódico en memoria y los latidos SSE tienen cero consultas de base de datos. Una reconexión valida la sesión y reconcilia el estado REST. El frontend actualiza seguimiento y pendientes solo si un cambio afecta a sus obras, además de la ficha y el calendario que el usuario tenga visibles.
+
+### Contratos HTTP
+
+- `POST /api/catalog/refresh-release-progress` requiere ADMIN y devuelve HTTP 202 con `{"accepted":true}` al registrar el refresco. La ejecución empieza en el siguiente turno del worker y las solicitudes repetidas se agrupan. Si el worker está desactivado devuelve HTTP 503 con `{"accepted":false}`. El contrato de conteo síncrono anterior queda sustituido por esta aceptación asíncrona.
+- `GET /api/releases/events` requiere `Authorization: Bearer <JWT>` y devuelve `text/event-stream`. Envía `ready` al conectar, `release-updated` con un array de IDs del catálogo (por ejemplo `[17,42]`) al persistir cambios y comentarios `keepalive` aproximadamente cada veinte segundos. Los IDs corresponden a títulos públicos. El stream dura hasta una hora o hasta la expiración del JWT, lo que ocurra primero. El cliente usa Fetch para conservar el header, se reconecta con espera creciente, recupera el estado al reconectar y se desconecta tras un minuto en segundo plano o al cerrar sesión.
+- En Nginx se desactiva el buffering de la ruta SSE y se configura un timeout de lectura de 75 segundos. En Coolify o proxies externos hay que verificar que la respuesta llegue por fragmentos, con caché desactivada y timeout superior al intervalo de latidos.
+
+### Configuración y operación
+
+| Variable | Predeterminado |
+| --- | --- |
+| `RELEASE_SYNC_ENABLED` | `true` |
+| `RELEASE_SYNC_DISCOVERY_HOURS` | `6` (mínimo 1) |
+| `RELEASE_SYNC_TICK_MS` | `60000` |
+| `RELEASE_SYNC_BATCH_SIZE` | `20` (máximo 50) |
+| `RELEASE_STREAM_MAX_CONNECTIONS` | `200` por proceso |
+| `RELEASE_STREAM_MAX_PER_USER` | `4` por usuario y proceso |
+
+Mantén una instancia activa del worker durante esta fase. Con Neon, conserva la configuración de conexiones inactivas de Hikari y la salud sin consulta JDBC. Revisa las CU-h reales tras desplegar, especialmente durante la primera exploración del catálogo y los lotes de cambios. El plan de trabajos vive en memoria y se reconstruye cinco minutos después del arranque. Los cambios persistidos sobreviven al reinicio y las reconexiones recuperan el estado desde REST.
+
+Para separar el worker en otro contenedor, mueve `ReleaseSyncWorker`, `ReleaseSyncStore` y los clientes remotos al nuevo proceso, activa el worker solo allí y sustituye la publicación local de `ReleaseCatalogChanged` y la solicitud de refresco por un transporte compartido. Añade exclusión distribuida o una cola con único consumidor, credenciales limitadas a las columnas públicas del catálogo y entrega duradera de eventos si se requiere recuperación inmediata de eventos perdidos. El navegador mantiene el mismo contrato SSE con la API. El worker y SSE reutilizan las columnas actuales de catálogo y carecen de migraciones propias.
+
+## Recomendaciones híbridas personalizadas
+
+El motor combina similitud de géneros, preferencias explícitas, señales de seguimiento y calidad pública del catálogo. Las señales incluyen favoritos, puntuaciones de obra, estado, progreso y antigüedad de la interacción. Las obras descartadas, las valoraciones bajas y los descartes explícitos reducen la afinidad. La selección de formatos actúa como filtro, y se admiten anime, manga, manhwa y películas.
+
+```mermaid
+flowchart LR
+    R[React] --> A[GET /api/recommendations]
+    A --> C[Caché LRU por ID de propietario]
+    C -->|Fallo de caché| W[Executor de recomendaciones]
+    W --> P[Proyección de historial y preferencias]
+    W --> S[Caché de catálogo compartida]
+    P --> M[RecommendationRanker]
+    S --> M
+    M --> C
+    C --> R
+```
+
+El ranking personal combina hasta 50 % de afinidad de géneros, 20 % de similitud con obras del historial, 10 % de afinidad de formato y 20 % de calidad y popularidad. Los géneros negativos pueden restar hasta 25 puntos. Si el usuario aún no tiene señales positivas, se parte de calidad y popularidad del catálogo, con sus preferencias explícitas cuando estén disponibles. `matchScore` es una heurística de 0 a 100 y puede variar con el perfil. Las explicaciones identifican una preferencia real, una obra similar de su historial, un género aprendido, el formato o una selección de descubrimiento. El motor es determinista y cada explicación se puede abrir completa en el frontend.
+
+### Contrato y aislamiento
+
+- `GET /api/recommendations` conserva el array JSON con `media`, `explanation` y `matchScore`. Añade `reason` con el tipo de evidencia, título relacionado y géneros, que el cliente traduce al idioma activo. El endpoint permite filtros `type`, `genre`, `status`, `maxLength` e `includeFinished`. Mantiene la exclusión de la biblioteca y de obras descartadas explícitamente. `includeFinished=true` permite incluir obras completadas o abandonadas, salvo los descartes explícitos.
+- Si hace falta calcular, la petición espera de forma asíncrona hasta diez segundos. Cuando el resultado sigue pendiente devuelve HTTP 202, `Retry-After: 4` y un array vacío. El cliente hace un máximo de dos reintentos, cancela solicitudes obsoletas al cambiar de filtro y ofrece volver a intentar cuando se agota ese presupuesto. La carga del seguimiento continúa independientemente.
+- `POST /api/recommendations/{mediaId}/dismiss`, `GET /api/recommendations/preferences` y `PUT /api/recommendations/preferences` conservan sus rutas. Las preferencias admiten los cuatro formatos actuales. Los descartes y gustos usan escrituras idempotentes, y los cambios de seguimiento, pendientes, preferencias y eliminación de cuenta invalidan la caché del propietario tras el commit.
+- El propietario se obtiene del principal autenticado (`AppUser.id`). Las consultas privadas y las entradas de caché usan ese ID estable. Los datos de otros usuarios quedan fuera del cálculo. El ranking queda en memoria y la respuesta tiene `Cache-Control: private, no-store`.
+
+### Consumo de Neon y operación
+
+| Variable | Predeterminado |
+| --- | --- |
+| `RECOMMENDATION_PROFILE_MINUTES` | `30` minutos de caché por propietario, mínimo 5 |
+| `RECOMMENDATION_MAX_CACHED_USERS` | `128` entradas LRU por proceso, máximo 256 |
+| `RECOMMENDATION_CATALOG_HOURS` | `6` horas para la instantánea pública compartida, mínimo 1 |
+| `RECOMMENDATION_CANDIDATES_PER_FORMAT` | `1500` candidatos por formato, entre 100 y 3000 |
+
+El executor dedicado tiene un hilo normalmente, un máximo de dos y una cola de 24 tareas. Las solicitudes simultáneas del mismo usuario comparten el cálculo. Una entrada válida se filtra en memoria, incluido el cambio de género o formato, y el motor no consulta PostgreSQL en ese recorrido. La autenticación JWT sigue utilizando la carga de usuario existente. Un cálculo nuevo lee tres proyecciones privadas (historial, gustos y descartes). La instantánea compartida ejecuta cuatro consultas acotadas por formato, una por cada tipo de obra, y se reutiliza entre usuarios. La puntuación y el ordenamiento suceden con las transacciones cerradas.
+
+Los cambios de catálogo y estrenos marcan la instantánea para reconstruirla bajo demanda con un intervalo mínimo de 30 minutos, y un fallo conserva la última instantánea disponible con retroceso de 30 segundos. La selección está limitada a 100 resultados por consulta, desde un conjunto acotado y ordenado por popularidad y valoración pública. Las pantallas de inicio, seguimiento y recomendaciones solicitan el cálculo cuando se visitan. El motor carece de sondeos programados y de migraciones propias. Esto permite a Neon suspenderse cuando no hay tráfico ni otros trabajos activos. Con varias réplicas, será necesario compartir las invalidaciones y la caché para evitar cálculos duplicados y mantener la frescura de los perfiles.
 
 ## Persistencia y migraciones
 

@@ -25,7 +25,7 @@ class AccountServiceTests {
         when(repository.findByUsername("old-name")).thenReturn(Optional.of(user));
         when(repository.save(user)).thenReturn(user);
         when(jwtService.generateToken(user)).thenReturn("new-token");
-        AccountService service = new AccountService(repository, jwtService);
+        AccountService service = new AccountService(repository, jwtService, mock(org.springframework.context.ApplicationEventPublisher.class));
 
         AuthResponse response = service.updateProfile(
                 "old-name",
@@ -46,7 +46,7 @@ class AccountServiceTests {
         AppUser user = new AppUser("reader", "reader@example.com", "hash", Role.USER);
         when(repository.findByUsername("reader")).thenReturn(Optional.of(user));
         when(repository.existsByEmailAndIdNot("used@example.com", null)).thenReturn(true);
-        AccountService service = new AccountService(repository, jwtService);
+        AccountService service = new AccountService(repository, jwtService, mock(org.springframework.context.ApplicationEventPublisher.class));
 
         assertThatThrownBy(() -> service.updateProfile(
                 "reader",
@@ -61,7 +61,7 @@ class AccountServiceTests {
         JwtService jwtService = mock(JwtService.class);
         AppUser user = new AppUser("reader", "reader@example.com", "hash", Role.USER);
         when(repository.findByUsername("reader")).thenReturn(Optional.of(user));
-        AccountService service = new AccountService(repository, jwtService);
+        AccountService service = new AccountService(repository, jwtService, mock(org.springframework.context.ApplicationEventPublisher.class));
 
         service.deleteAccount("reader");
 

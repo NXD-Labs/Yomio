@@ -6,12 +6,14 @@ import { StatCard } from "../../components/StatCard/StatCard";
 import { TrackCard } from "../../components/TrackCard/TrackCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { useTracker } from "../../context/TrackerContext";
+import { useRecommendations } from "../../hooks/useRecommendations";
 import { ReleaseCalendarPage } from "../ReleaseCalendarPage/ReleaseCalendarPage";
 import "./HomePage.css";
 
 export function HomePage() {
   const { t } = useTranslation();
-  const { stats, items, recommendations, editItem, openNewTracking, initialLoading } = useTracker();
+  const { stats, items, editItem, openNewTracking, initialLoading } = useTracker();
+  const { items: recommendations, loading: recommendationsLoading, pending, error, retry } = useRecommendations();
   const navigate = useNavigate();
   const recentItems = items.slice(0, 4);
   const firstRecommendations = recommendations.slice(0, 4);
@@ -88,9 +90,11 @@ export function HomePage() {
               {t("home.viewAllRecommendations")} <ArrowRight size={17} />
             </button>
           </div>
-          {initialLoading
-            ? <LoadingSkeleton variant="list" count={3} label={t("common.loading")} />
-            : <RecommendationCarousel recommendations={firstRecommendations} onSelect={useRecommendation} />}
+          {recommendationsLoading
+            ? <LoadingSkeleton variant="list" count={3} label={t("recommendations.calculating")} />
+            : pending || error
+              ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
+              : <RecommendationCarousel recommendations={firstRecommendations} onSelect={useRecommendation} />}
           </div>
         </section>
       </section>

@@ -162,7 +162,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss })
       className="home-recommendation-carousel"
       ref={rootRef}
       onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setPaused(false); }}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);

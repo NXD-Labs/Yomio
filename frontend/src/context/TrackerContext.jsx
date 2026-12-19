@@ -27,7 +27,7 @@ export function TrackerProvider({ children }) {
   const [items, setItems] = useState([]);
   const [wishlistItems, setWishlistItems] = useState([]);
   const [form, setForm] = useState(emptyTrackForm);
-  const [recommendationItems, setRecommendationItems] = useState([]);
+  const [recommendationRevision, setRecommendationRevision] = useState(0);
   const [editingId, setEditingId] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [status, setStatus] = useState("");
@@ -159,12 +159,11 @@ export function TrackerProvider({ children }) {
     if (isAuthenticated && token) {
       // Initial hydration is separate from mutation busy states so settled content is never replaced by a skeleton.
       setInitialLoading(true);
-      Promise.all([loadItems(), loadWishlist(), loadRecommendations()])
+      Promise.all([loadItems(), loadWishlist()])
         .finally(() => { if (active) setInitialLoading(false); });
     } else {
       setItems([]);
       setWishlistItems([]);
-      setRecommendationItems([]);
       setInitialLoading(false);
     }
     return () => { active = false; };
@@ -198,22 +197,19 @@ export function TrackerProvider({ children }) {
     };
   }, [items]);
 
-  const recommendations = recommendationItems;
-
-  async function loadRecommendations(filters = {}) {
-    if (!token) return [];
-    const params = new URLSearchParams();
-    Object.entries(filters).forEach(([key, value]) => { if (value !== "" && value !== null && value !== undefined && value !== false) params.set(key, String(value)); });
-    try {
-      const data = await apiRequest(`/api/recommendations?${params}`, {}, token);
-      const mapped = data.map((item) => ({ ...item.media, recommendationExplanation: item.explanation, matchScore: item.matchScore }));
-      setRecommendationItems(mapped); return mapped;
-    } catch (error) { setStatus(error.message); return []; }
+  function refreshRecommendations() {
+    setRecommendationRevision(previous => previous + 1);
   }
 
   async function dismissRecommendation(mediaId) {
-    try { await apiRequest(`/api/recommendations/${mediaId}/dismiss`, { method: "POST" }, token); setRecommendationItems((current) => current.filter((item) => item.id !== mediaId)); }
-    catch (error) { setStatus(error.message); }
+    try {
+      await apiRequest(`/api/recommendations/${mediaId}/dismiss`, { method: "POST" }, token);
+      refreshRecommendations();
+      return true;
+    } catch (error) {
+      setStatus(error.message);
+      return false;
+    }
   }
 
   async function loadRecommendationPreferences() {
@@ -222,7 +218,7 @@ export function TrackerProvider({ children }) {
   }
 
   async function saveRecommendationPreferences(preferences) {
-    try { const saved = await apiRequest("/api/recommendations/preferences", { method: "PUT", body: JSON.stringify(preferences) }, token); await loadRecommendations(); return saved; }
+    try { const saved = await apiRequest("/api/recommendations/preferences", { method: "PUT", body: JSON.stringify(preferences) }, token); refreshRecommendations(); setStatus(t("recommendations.preferencesSaved")); return saved; }
     catch (error) { setStatus(error.message); return null; }
   }
 
@@ -263,6 +259,7 @@ export function TrackerProvider({ children }) {
       await apiRequest("/api/wishlist", { method: "POST", body: JSON.stringify({ catalogMediaId, favorite }) }, token);
       setStatus(t("status.wishlistCreated"));
       await loadWishlist();
+      refreshRecommendations();
       return true;
     } catch (error) {
       setStatus(error.message);
@@ -279,6 +276,7 @@ export function TrackerProvider({ children }) {
       await apiRequest(`/api/wishlist/${id}/start`, { method: "PATCH" }, token);
       setStatus(t("status.wishlistStarted"));
       await Promise.all([loadWishlist(), loadItems()]);
+      refreshRecommendations();
       return true;
     } catch (error) {
       setStatus(error.message);
@@ -295,6 +293,7 @@ export function TrackerProvider({ children }) {
       await apiRequest(`/api/wishlist/${id}`, { method: "DELETE" }, token);
       setStatus(t("status.wishlistDeleted"));
       await loadWishlist();
+      refreshRecommendations();
     } catch (error) {
       setStatus(error.message);
     } finally {
@@ -401,6 +400,7 @@ export function TrackerProvider({ children }) {
       setEditorOpen(false);
       setStatus(editingId ? t("status.updated") : t("status.created"));
       await loadItems();
+      refreshRecommendations();
       return true;
     } catch (error) {
       setStatus(error.message);
@@ -417,6 +417,7 @@ export function TrackerProvider({ children }) {
       await apiRequest(`/api/tracks/${id}`, { method: "DELETE" }, token);
       setStatus(t("status.deleted"));
       await loadItems();
+      refreshRecommendations();
     } catch (error) {
       setStatus(error.message);
     } finally {
@@ -489,7 +490,7 @@ export function TrackerProvider({ children }) {
     items,
     wishlistItems,
     stats,
-    recommendations,
+    recommendationRevision,
     form,
     setForm,
     editingId,
@@ -508,7 +509,6 @@ export function TrackerProvider({ children }) {
     loadCatalog,
     loadCatalogPage,
     refreshCatalog,
-    loadRecommendations,
     dismissRecommendation,
     loadRecommendationPreferences,
     saveRecommendationPreferences,
@@ -519,7 +519,7 @@ export function TrackerProvider({ children }) {
     openNewTracking,
     closeEditor,
     resetForm
-  }), [items, wishlistItems, stats, recommendations, form, editingId, editorOpen, status, loading, initialLoading, releaseUpdates, isAdmin, token, t]);
+  }), [items, wishlistItems, stats, recommendationRevision, form, editingId, editorOpen, status, loading, initialLoading, releaseUpdates, isAdmin, token, t]);
 
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
 }

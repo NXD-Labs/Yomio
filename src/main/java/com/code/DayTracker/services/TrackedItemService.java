@@ -12,6 +12,7 @@ import com.code.DayTracker.repositories.CatalogMediaRepository;
 import com.code.DayTracker.models.CatalogMedia;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -20,11 +21,13 @@ public class TrackedItemService {
     private final TrackedItemRepository trackedItemRepository;
     private final UserRepository userRepository;
     private final CatalogMediaRepository catalogMediaRepository;
+    private final ApplicationEventPublisher events;
 
-    public TrackedItemService(TrackedItemRepository trackedItemRepository, UserRepository userRepository, CatalogMediaRepository catalogMediaRepository) {
+    public TrackedItemService(TrackedItemRepository trackedItemRepository, UserRepository userRepository, CatalogMediaRepository catalogMediaRepository, ApplicationEventPublisher events) {
         this.trackedItemRepository = trackedItemRepository;
         this.userRepository = userRepository;
         this.catalogMediaRepository = catalogMediaRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -74,7 +77,9 @@ public class TrackedItemService {
                 catalogMedia,
                 request.favorite()
         );
-        return TrackedItemResponse.from(trackedItemRepository.save(item));
+        TrackedItem saved = trackedItemRepository.save(item);
+        events.publishEvent(new RecommendationProfileChanged(user.getId()));
+        return TrackedItemResponse.from(saved);
     }
 
     @Transactional
@@ -101,12 +106,15 @@ public class TrackedItemService {
                 catalogMedia,
                 request.favorite()
         );
+        events.publishEvent(new RecommendationProfileChanged(item.getUser().getId()));
         return TrackedItemResponse.from(item);
     }
 
     @Transactional
     public void delete(Long id, String username) {
-        trackedItemRepository.delete(findOwnedItem(id, username));
+        TrackedItem item = findOwnedItem(id, username);
+        trackedItemRepository.delete(item);
+        events.publishEvent(new RecommendationProfileChanged(item.getUser().getId()));
     }
 
     @Transactional
@@ -125,7 +133,9 @@ public class TrackedItemService {
                 title, type, 0, total, ReadingStatus.PLAN_TO_READ, null, false, null,
                 user, catalogMedia, request.favorite()
         );
-        return TrackedItemResponse.from(trackedItemRepository.save(item));
+        TrackedItem saved = trackedItemRepository.save(item);
+        events.publishEvent(new RecommendationProfileChanged(user.getId()));
+        return TrackedItemResponse.from(saved);
     }
 
     @Transactional
@@ -135,12 +145,15 @@ public class TrackedItemService {
                 item.getTitle(), item.getType(), 0, item.getTotalChapters(), ReadingStatus.READING,
                 null, false, item.getNotes(), item.getCatalogMedia(), item.isFavorite()
         );
+        events.publishEvent(new RecommendationProfileChanged(item.getUser().getId()));
         return TrackedItemResponse.from(item);
     }
 
     @Transactional
     public void deleteWishlistItem(Long id, String username) {
-        trackedItemRepository.delete(findOwnedWishlistItem(id, username));
+        TrackedItem item = findOwnedWishlistItem(id, username);
+        trackedItemRepository.delete(item);
+        events.publishEvent(new RecommendationProfileChanged(item.getUser().getId()));
     }
 
     private TrackedItem findOwnedItem(Long id, String username) {

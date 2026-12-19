@@ -1,2 +1,11 @@
 package com.code.DayTracker.dto;
-public record RecommendationResponse(CatalogMediaResponse media,String explanation,int matchScore){}
+
+import java.util.List;
+
+public record RecommendationResponse(CatalogMediaResponse media, String explanation, int matchScore, Reason reason) {
+    public record Reason(String kind, String title, List<String> genres) {
+        public Reason {
+            genres = List.copyOf(genres);
+        }
+    }
+}

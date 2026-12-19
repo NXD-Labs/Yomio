@@ -8,6 +8,7 @@ import com.code.DayTracker.repositories.UserRepository;
 import com.code.DayTracker.security.JwtService;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -15,10 +16,12 @@ public class AccountService {
 
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final ApplicationEventPublisher events;
 
-    public AccountService(UserRepository userRepository, JwtService jwtService) {
+    public AccountService(UserRepository userRepository, JwtService jwtService, ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.jwtService = jwtService;
+        this.events = events;
     }
 
     @Transactional
@@ -46,5 +49,6 @@ public class AccountService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         userRepository.delete(user);
         userRepository.flush();
+        events.publishEvent(new RecommendationProfileChanged(user.getId()));
     }
 }

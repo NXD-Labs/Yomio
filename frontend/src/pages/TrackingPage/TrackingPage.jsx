@@ -6,6 +6,7 @@ import { TrackCard } from "../../components/TrackCard/TrackCard";
 import { Notice } from "../../components/Notice/Notice";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { useTracker } from "../../context/TrackerContext";
+import { useRecommendations } from "../../hooks/useRecommendations";
 import "./TrackingPage.css";
 
 export function TrackingPage() {
@@ -15,12 +16,12 @@ export function TrackingPage() {
     status,
     clearStatus,
     items,
-    recommendations,
     deleteItem,
     editItem,
     openNewTracking,
     initialLoading
   } = useTracker();
+  const { items: recommendations, loading: recommendationsLoading, pending, error, retry } = useRecommendations();
   const [params] = useSearchParams();
   const visibleItems = items.filter(item => (!params.get("type") || item.type === params.get("type"))
     && (!params.get("status") || item.readingStatus === params.get("status"))
@@ -73,8 +74,10 @@ export function TrackingPage() {
               {t("tracking.viewRecommendations")} <ArrowRight size={16} />
             </button>
           </div>
-          {initialLoading ? (
-            <LoadingSkeleton variant="list" count={3} label={t("common.loading")} />
+          {recommendationsLoading ? (
+            <LoadingSkeleton variant="list" count={3} label={t("recommendations.calculating")} />
+          ) : pending || error ? (
+            <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
           ) : trackingRecommendations.length === 0 ? (
             <div className="empty compact tracking-recommendations-empty">
               <Sparkles size={28} />
