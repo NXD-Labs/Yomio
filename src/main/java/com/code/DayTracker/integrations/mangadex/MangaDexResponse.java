@@ -2,6 +2,7 @@ package com.code.DayTracker.integrations.mangadex;
 
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 
 public record MangaDexResponse(List<MangaDexData> data, Integer total) {
 
@@ -15,7 +16,8 @@ public record MangaDexResponse(List<MangaDexData> data, Integer total) {
             String originalLanguage,
             String lastChapter,
             String status,
-            Integer year
+            Integer year,
+            JsonNode description
     ) {
     }
 }

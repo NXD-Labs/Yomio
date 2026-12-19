@@ -89,4 +89,29 @@ class AniListClientTests {
                 .containsExactly(1);
         server.verify();
     }
+    @Test
+    void returnsEveryScheduledEpisodeAcrossPages() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo("https://graphql.anilist.co"))
+                .andExpect(jsonPath("$.variables.ids[0]").value(12))
+                .andExpect(jsonPath("$.variables.start").value(999))
+                .andExpect(jsonPath("$.variables.end").value(3000))
+                .andExpect(jsonPath("$.variables.page").value(1))
+                .andRespond(withStatus(HttpStatus.OK).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"data":{"Page":{"pageInfo":{"hasNextPage":true},"airingSchedules":[{"mediaId":12,"episode":1,"airingAt":1000}]}}}
+                                """));
+        server.expect(once(), requestTo("https://graphql.anilist.co"))
+                .andExpect(jsonPath("$.variables.page").value(2))
+                .andRespond(withStatus(HttpStatus.OK).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"data":{"Page":{"pageInfo":{"hasNextPage":false},"airingSchedules":[{"mediaId":12,"episode":2,"airingAt":2000}]}}}
+                                """));
+        AniListClient client = new AniListClient(builder, 0, 0);
+        assertThat(client.airingSchedule(java.util.List.of(12), 1000, 3000))
+                .extracting(AniListClient.ScheduledEpisode::episode).containsExactly(1, 2);
+        server.verify();
+    }
+
 }

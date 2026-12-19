@@ -7,6 +7,7 @@ public record MangaDexTitle(
         Integer anilistId,
         String spanishTitle,
         List<String> aliases,
-        String lastChapter
+        String lastChapter,
+        String spanishDescription
 ) {
 }

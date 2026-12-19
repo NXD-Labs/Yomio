@@ -12,7 +12,7 @@ public class MangaDexClient {
     private final RestClient restClient;
 
     public MangaDexClient(RestClient.Builder restClientBuilder) {
-        this.restClient = restClientBuilder.baseUrl("https://api.mangadex.org").build();
+        this.restClient = restClientBuilder.clone().baseUrl("https://api.mangadex.org").build();
     }
 
     public List<MangaDexTitle> searchKoreanTitles(String query, int limit) {
@@ -78,7 +78,8 @@ public class MangaDexClient {
                 parseAniListId(attributes.links()),
                 spanishTitle,
                 List.copyOf(aliases),
-                attributes.lastChapter()
+                attributes.lastChapter(),
+                attributes.description() == null ? null : attributes.description().path("es").asText(null)
         );
     }
 

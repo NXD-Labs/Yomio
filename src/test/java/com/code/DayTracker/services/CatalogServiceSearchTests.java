@@ -35,7 +35,7 @@ class CatalogServiceSearchTests {
         return new CatalogService(
                 mock(AniListClient.class), repository, mock(CatalogAliasRegistry.class),
                 mock(MangaDexClient.class), mock(KitsuClient.class),
-                2, 10, 10, 10, 50, false, "", false
+                mock(org.springframework.context.ApplicationEventPublisher.class), 2, 10, 10, 10, 50, false, ""
         );
     }
 }

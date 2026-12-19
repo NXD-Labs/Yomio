@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -39,6 +40,7 @@ public class CatalogService {
     private final CatalogAliasRegistry aliasRegistry;
     private final MangaDexClient mangaDexClient;
     private final KitsuClient kitsuClient;
+    private final ApplicationEventPublisher events;
     private final int refreshPages;
     private final int animeRefreshPages;
     private final int releasingRefreshPages;
@@ -46,7 +48,6 @@ public class CatalogService {
     private final int refreshPageSize;
     private final boolean refreshOnStartup;
     private final String refreshOnStartupType;
-    private final boolean releaseAuditOnStartup;
 
     public CatalogService(
             AniListClient aniListClient,
@@ -54,20 +55,21 @@ public class CatalogService {
             CatalogAliasRegistry aliasRegistry,
             MangaDexClient mangaDexClient,
             KitsuClient kitsuClient,
+            ApplicationEventPublisher events,
             @Value("${app.catalog.refresh-pages:2}") int refreshPages,
             @Value("${app.catalog.anime-refresh-pages:10}") int animeRefreshPages,
             @Value("${app.catalog.releasing-refresh-pages:10}") int releasingRefreshPages,
             @Value("${app.catalog.manhwa-refresh-pages:10}") int manhwaRefreshPages,
             @Value("${app.catalog.refresh-page-size:25}") int refreshPageSize,
             @Value("${app.catalog.refresh-on-startup:false}") boolean refreshOnStartup,
-            @Value("${app.catalog.refresh-on-startup-type:}") String refreshOnStartupType,
-            @Value("${app.catalog.release-audit-on-startup:false}") boolean releaseAuditOnStartup
+            @Value("${app.catalog.refresh-on-startup-type:}") String refreshOnStartupType
     ) {
         this.aniListClient = aniListClient;
         this.catalogMediaRepository = catalogMediaRepository;
         this.aliasRegistry = aliasRegistry;
         this.mangaDexClient = mangaDexClient;
         this.kitsuClient = kitsuClient;
+        this.events = events;
         this.refreshPages = refreshPages;
         this.animeRefreshPages = animeRefreshPages;
         this.releasingRefreshPages = releasingRefreshPages;
@@ -75,7 +77,6 @@ public class CatalogService {
         this.refreshPageSize = refreshPageSize;
         this.refreshOnStartup = refreshOnStartup;
         this.refreshOnStartupType = refreshOnStartupType;
-        this.releaseAuditOnStartup = releaseAuditOnStartup;
     }
 
     @Transactional(readOnly = true)
@@ -150,7 +151,6 @@ public class CatalogService {
                             match.spanishTitle(),
                             mergeAliases(currentAliases, match.aliases())
                     );
-                    media.updateReleaseProgress(parseChapter(match.lastChapter()), null);
                 });
             }
         } catch (RuntimeException exception) {
@@ -213,38 +213,6 @@ public class CatalogService {
         return updated;
     }
 
-    @Transactional
-    public int refreshReleaseProgress() {
-        int updated = 0;
-        for (CatalogMedia media : catalogMediaRepository.findAllByStatusIgnoreCase("RELEASING")) {
-            try {
-                if (media.getType() == MediaType.ANIME) {
-                    List<AniListMedia> matches = aniListClient.search(MediaType.ANIME, media.getTitle(), 1, 10);
-                    AniListMedia match = matches.stream().filter(item -> Objects.equals(item.id(), media.getAnilistId())).findFirst().orElse(null);
-                    if (match != null && match.nextAiringEpisode() != null) {
-                        Instant nextRelease = match.nextAiringEpisode().airingAt() == null ? null : Instant.ofEpochSecond(match.nextAiringEpisode().airingAt());
-                        media.updateReleaseProgress(Math.max(0, match.nextAiringEpisode().episode() - 1), nextRelease);
-                        catalogMediaRepository.save(media);
-                        updated++;
-                    }
-                } else if (media.getType() == MediaType.MANGA || media.getType() == MediaType.MANHWA) {
-                    String language = media.getType() == MediaType.MANHWA ? "ko" : "ja";
-                    MangaDexTitle match = mangaDexClient.searchTitles(media.getTitle(), 10, language).stream()
-                            .filter(item -> Objects.equals(item.anilistId(), media.getAnilistId())).findFirst().orElse(null);
-                    String latestValue = match == null ? null : match.lastChapter();
-                    if (match != null && (latestValue == null || latestValue.isBlank())) {
-                        latestValue = mangaDexClient.latestPublishedChapter(match.mangaDexId());
-                    }
-                    Integer latest = parseChapter(latestValue);
-                    if (latest != null) { media.updateReleaseProgress(latest, null); catalogMediaRepository.save(media); updated++; }
-                }
-            } catch (RuntimeException exception) {
-                LOGGER.warn("Release progress audit failed for catalog media {}: {}", media.getId(), exception.getMessage());
-            }
-        }
-        return updated;
-    }
-
     private int enrichFromKitsu(MediaType requestedType) {
         int enriched = 0;
         try {
@@ -285,11 +253,6 @@ public class CatalogService {
         catch (NumberFormatException ignored) { return null; }
     }
 
-    private Integer parseChapter(String value) {
-        try { return value == null || value.isBlank() ? null : (int) Math.floor(Double.parseDouble(value)); }
-        catch (NumberFormatException ignored) { return null; }
-    }
-
     private String firstNonBlank(String... values) {
         for (String value : values) {
             if (value != null && !value.isBlank()) return value;
@@ -301,9 +264,7 @@ public class CatalogService {
     public void refreshCatalogWeekly() {
         try {
             int imported = refreshCatalog();
-            int releaseProgressUpdated = refreshReleaseProgress();
             LOGGER.info("AniList catalog weekly refresh completed. Imported or updated {} items.", imported);
-            LOGGER.info("Release progress audit updated {} currently publishing titles.", releaseProgressUpdated);
         } catch (RuntimeException exception) {
             LOGGER.warn("AniList catalog weekly refresh failed: {}", exception.getMessage());
         }
@@ -311,15 +272,10 @@ public class CatalogService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void refreshCatalogOnStartupWhenEmpty() {
-        if (!refreshOnStartup && !releaseAuditOnStartup) {
+        if (!refreshOnStartup) {
             return;
         }
         try {
-            if (releaseAuditOnStartup) {
-                int updated = refreshReleaseProgress();
-                LOGGER.info("Release progress startup audit updated {} titles.", updated);
-            }
-            if (!refreshOnStartup) return;
             MediaType startupType = refreshOnStartupType == null || refreshOnStartupType.isBlank()
                     ? null
                     : MediaType.valueOf(refreshOnStartupType.trim().toUpperCase());
@@ -373,7 +329,7 @@ public class CatalogService {
             );
             Integer completedTotal = catalogType == MediaType.ANIME || catalogType == MediaType.MOVIE
                     ? aniListMedia.episodes() : aniListMedia.chapters();
-            Integer latestReleased = completedTotal;
+            Integer latestReleased = "FINISHED".equals(aniListMedia.status()) ? completedTotal : null;
             if (aniListMedia.nextAiringEpisode() != null && aniListMedia.nextAiringEpisode().episode() != null) {
                 latestReleased = Math.max(0, aniListMedia.nextAiringEpisode().episode() - 1);
             }
@@ -383,6 +339,7 @@ public class CatalogService {
             catalogMediaRepository.save(catalogMedia);
             saved++;
         }
+        if (saved > 0) events.publishEvent(new RecommendationCatalogChanged());
         return saved;
     }
 

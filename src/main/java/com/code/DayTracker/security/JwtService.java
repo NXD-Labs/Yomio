@@ -77,6 +77,13 @@ public class JwtService {
         }
     }
 
+    public Instant expiration(String token) {
+        if (!hasValidSignature(token)) throw new IllegalArgumentException("Invalid token");
+        Object expiration = readPayload(token).get("exp");
+        if (!(expiration instanceof Number number)) throw new IllegalArgumentException("Invalid token expiration");
+        return Instant.ofEpochSecond(number.longValue());
+    }
+
     private boolean isExpired(String token) {
         Object expiration = readPayload(token).get("exp");
         if (expiration instanceof Number number) {

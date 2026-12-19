@@ -5,6 +5,9 @@ import com.code.DayTracker.dto.CatalogPageResponse;
 import com.code.DayTracker.dto.CatalogRefreshResponse;
 import com.code.DayTracker.models.MediaType;
 import com.code.DayTracker.services.CatalogService;
+import com.code.DayTracker.services.ReleaseSyncWorker;
+import org.springframework.http.ResponseEntity;
+import java.util.Map;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
@@ -25,8 +28,11 @@ public class CatalogController {
 
     private final CatalogService catalogService;
 
-    public CatalogController(CatalogService catalogService) {
+    private final ReleaseSyncWorker releaseWorker;
+
+    public CatalogController(CatalogService catalogService, ReleaseSyncWorker releaseWorker) {
         this.catalogService = catalogService;
+        this.releaseWorker = releaseWorker;
     }
 
     @GetMapping
@@ -78,9 +84,10 @@ public class CatalogController {
     }
 
     @PostMapping("/refresh-release-progress")
-    public CatalogRefreshResponse refreshReleaseProgress(Authentication authentication) {
+    public ResponseEntity<Map<String, Boolean>> refreshReleaseProgress(Authentication authentication) {
         requireAdmin(authentication);
-        return new CatalogRefreshResponse(catalogService.refreshReleaseProgress());
+        boolean accepted = releaseWorker.requestRefresh();
+        return ResponseEntity.status(accepted ? 202 : 503).body(Map.of("accepted", accepted));
     }
 
     private void requireAdmin(Authentication authentication) {

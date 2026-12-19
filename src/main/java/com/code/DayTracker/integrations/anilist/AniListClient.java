@@ -91,7 +91,7 @@ public class AniListClient {
             @Value("${app.catalog.anilist-min-interval-ms:2100}") long minimumIntervalMs,
             @Value("${app.catalog.anilist-rate-limit-retries:2}") int maxRateLimitRetries
     ) {
-        this.restClient = restClientBuilder
+        this.restClient = restClientBuilder.clone()
                 .baseUrl("https://graphql.anilist.co")
                 .build();
         this.minimumIntervalMs = minimumIntervalMs;
@@ -188,6 +188,28 @@ public class AniListClient {
         return results;
     }
 
+    public List<AniListMedia> releaseDetails(List<Integer> ids) {
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() > 50) throw new IllegalArgumentException("Release batch exceeds 50 titles");
+        String query = """
+                query ($ids: [Int]) {
+                  Page(page: 1, perPage: 50) {
+                    media(id_in: $ids) {
+                      id status episodes chapters nextAiringEpisode { episode airingAt }
+                    }
+                  }
+                }
+                """;
+        Map<String, Object> request = Map.of("query", query, "variables", Map.of("ids", ids));
+        AniListGraphQlResponse response = executeWithRateLimit(() -> restClient.post()
+                .body(request).retrieve().body(AniListGraphQlResponse.class));
+        if (response == null || response.data() == null || response.data().Page() == null
+                || response.data().Page().media() == null) {
+            throw new IllegalStateException("Release details unavailable");
+        }
+        return response.data().Page().media();
+    }
+
     public AniListMedia findMangaById(Integer id) {
         Map<String, Object> request = Map.of(
                 "query", MEDIA_BY_ID_QUERY,
@@ -199,6 +221,67 @@ public class AniListClient {
                 .body(AniListGraphQlResponse.class));
         return response == null || response.data() == null ? null : response.data().Media();
     }
+
+    public List<PublicationTitle> publicationTitles(List<Integer> ids) {
+        if (ids.isEmpty()) return List.of();
+        String query = """
+                query ($ids: [Int]) {
+                  Page(page: 1, perPage: 50) {
+                    media(id_in: $ids, type: MANGA) {
+                      id title { romaji english nativeTitle: native } synonyms startDate { year }
+                      externalLinks { url site type }
+                    }
+                  }
+                }
+                """;
+        Map<String, Object> request = Map.of("query", query, "variables", Map.of("ids", ids));
+        waitForRequestSlot();
+        PublicationResponse response = restClient.post().body(request).retrieve().body(PublicationResponse.class);
+        if (response == null || response.data() == null || response.data().Page() == null) {
+            throw new IllegalStateException("Publication links unavailable");
+        }
+        return response.data().Page().media();
+    }
+
+    public record PublicationTitle(Integer id, AniListMedia.AniListTitle title, List<String> synonyms,
+                                   AniListMedia.AniListDate startDate, List<PublicationLink> externalLinks) {}
+    public record PublicationLink(String url, String site, String type) {}
+    private record PublicationResponse(PublicationData data) {}
+    private record PublicationData(PublicationPage Page) {}
+    private record PublicationPage(List<PublicationTitle> media) {}
+
+    public List<ScheduledEpisode> airingSchedule(List<Integer> mediaIds, long start, long end) {
+        if (mediaIds.isEmpty()) return List.of();
+        String query = """
+                query ($ids: [Int], $start: Int, $end: Int, $page: Int) {
+                  Page(page: $page, perPage: 50) {
+                    pageInfo { hasNextPage }
+                    airingSchedules(mediaId_in: $ids, airingAt_greater: $start, airingAt_lesser: $end, sort: TIME) {
+                      mediaId episode airingAt
+                    }
+                  }
+                }
+                """;
+        List<ScheduledEpisode> episodes = new ArrayList<>();
+        for (int page = 1; ; page++) {
+            Map<String, Object> request = Map.of("query", query, "variables",
+                    Map.of("ids", mediaIds, "start", start - 1, "end", end, "page", page));
+            waitForRequestSlot();
+            ScheduleResponse response = restClient.post().body(request).retrieve().body(ScheduleResponse.class);
+            if (response == null || response.data() == null || response.data().Page() == null) {
+                throw new IllegalStateException("Airing schedule unavailable");
+            }
+            SchedulePage result = response.data().Page();
+            episodes.addAll(result.airingSchedules());
+            if (!result.pageInfo().hasNextPage()) return episodes;
+        }
+    }
+
+    public record ScheduledEpisode(Integer mediaId, Integer episode, Long airingAt) {}
+    private record ScheduleResponse(ScheduleData data) {}
+    private record ScheduleData(SchedulePage Page) {}
+    private record SchedulePage(List<ScheduledEpisode> airingSchedules, SchedulePageInfo pageInfo) {}
+    private record SchedulePageInfo(boolean hasNextPage) {}
 
     private <T> T executeWithRateLimit(Supplier<T> request) {
         int retries = 0;

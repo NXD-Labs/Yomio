@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.code.DayTracker.models.MediaType;
 import com.code.DayTracker.services.CatalogService;
+import com.code.DayTracker.services.ReleaseSyncWorker;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,11 +20,13 @@ class CatalogControllerAuthorizationTests {
 
     private CatalogService catalogService;
     private CatalogController controller;
+    private ReleaseSyncWorker releaseWorker;
 
     @BeforeEach
     void setUp() {
         catalogService = mock(CatalogService.class);
-        controller = new CatalogController(catalogService);
+        releaseWorker = mock(ReleaseSyncWorker.class);
+        controller = new CatalogController(catalogService, releaseWorker);
     }
 
     @Test
@@ -76,6 +79,15 @@ class CatalogControllerAuthorizationTests {
         assertThrows(AccessDeniedException.class,
                 () -> controller.refreshReleaseProgress(authentication("USER")));
 
+        verifyNoInteractions(catalogService, releaseWorker);
+    }
+
+    @Test
+    void administratorQueuesReleaseSyncWithoutWaitingForProvider() {
+        org.mockito.Mockito.when(releaseWorker.requestRefresh()).thenReturn(true);
+        var response = controller.refreshReleaseProgress(authentication("ADMIN"));
+        org.assertj.core.api.Assertions.assertThat(response.getStatusCode().value()).isEqualTo(202);
+        verify(releaseWorker).requestRefresh();
         verifyNoInteractions(catalogService);
     }
 

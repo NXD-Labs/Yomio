@@ -1,6 +1,7 @@
 package com.code.DayTracker.config;
 
 import com.code.DayTracker.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import com.code.DayTracker.security.RateLimitFilter;
 import java.util.Arrays;
 import org.springframework.context.annotation.Bean;
@@ -38,6 +39,10 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ASYNC
+                                && (request.getRequestURI().equals(request.getContextPath() + "/api/releases/events")
+                                || request.getRequestURI().equals(request.getContextPath() + "/api/recommendations")))
+                        .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/refresh", "/api/auth/password-reset/account").authenticated()

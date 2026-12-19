@@ -29,7 +29,7 @@ class CatalogServiceRefreshTests {
         KitsuClient kitsuClient = mock(KitsuClient.class);
         CatalogService service = new CatalogService(
                 aniListClient, repository, aliasRegistry, mangaDexClient, kitsuClient,
-                2, 10, 10, 10, 50, false, "", false
+                mock(org.springframework.context.ApplicationEventPublisher.class), 2, 10, 10, 10, 50, false, ""
         );
         AniListMedia popular = anime(1, "Popular Anime", "FINISHED");
         AniListMedia blackClover = anime(195604, "Black Clover 2nd Season", "RELEASING");

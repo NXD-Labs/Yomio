@@ -2,12 +2,15 @@ package com.code.DayTracker.exceptions;
 
 import com.code.DayTracker.security.CorrelationIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -60,6 +63,19 @@ public class ApiExceptionHandler {
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(error(request, HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", errors));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception, HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(error(request, HttpStatus.BAD_REQUEST,
+                "VALIDATION_FAILED", "Invalid request parameters", Map.of()));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleResponseStatus(ResponseStatusException exception, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+                .body(error(request, status, status.name(), status.getReasonPhrase(), Map.of()));
     }
 
     @ExceptionHandler(Exception.class)
