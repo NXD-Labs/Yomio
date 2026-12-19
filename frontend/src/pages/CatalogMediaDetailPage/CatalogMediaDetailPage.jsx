@@ -15,7 +15,7 @@ export function CatalogMediaDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { token, isAdmin } = useAuth();
-  const { form, setForm, saveItem, addToWishlist, status, clearStatus, loading, releaseUpdates } = useTracker();
+  const { form, setForm, saveItem, addToWishlist, wishlistItems, status, clearStatus, loading, releaseUpdates } = useTracker();
   const [media, setMedia] = useState(location.state?.media ?? null);
   const [localizedDescription, setLocalizedDescription] = useState(null);
   const [translationPending, setTranslationPending] = useState(false);
@@ -100,6 +100,7 @@ export function CatalogMediaDetailPage() {
 
   const isVideo = media?.type === "ANIME" || media?.type === "MOVIE";
   const isMovie = media?.type === "MOVIE";
+  const inWishlist = wishlistItems.some((item) => item.catalogMediaId === media?.id);
   const isReleasing = media?.status?.toUpperCase() === "RELEASING";
   const knownTotal = isVideo ? media?.episodes : media?.chapters;
   const maximumUnit = Number((isReleasing ? media?.latestReleasedUnit : knownTotal || media?.latestReleasedUnit)) || 0;
@@ -166,8 +167,7 @@ export function CatalogMediaDetailPage() {
 
   async function savePending() {
     clearStatus();
-    const saved = await addToWishlist(media.id, false);
-    if (saved) navigate("/wishlist");
+    await addToWishlist(media.id, false);
   }
 
   if (detailLoading) return <LoadingSkeleton variant="detail" label={t("common.loading")} />;
@@ -206,8 +206,8 @@ export function CatalogMediaDetailPage() {
             {isVideo ? <Eye size={18} /> : <BookOpen size={18} />}
             {isVideo ? t("detail.registerViewing") : t("detail.registerReading")}
           </button>
-          <button className="ghost" type="button" disabled={loading} onClick={savePending}>
-            <BookMarked size={18} /> {t("detail.addWishlist")}
+          <button className="ghost" type="button" disabled={loading || inWishlist} onClick={savePending}>
+            <BookMarked size={18} /> {t(inWishlist ? "detail.inWishlist" : "detail.addWishlist")}
           </button>
         </div>
         {!registrationOpen && <Notice message={status} onClose={clearStatus} />}
