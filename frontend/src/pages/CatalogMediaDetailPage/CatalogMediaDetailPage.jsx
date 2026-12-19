@@ -15,7 +15,7 @@ export function CatalogMediaDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { token, isAdmin } = useAuth();
-  const { form, setForm, saveItem, addToWishlist, wishlistItems, status, clearStatus, loading, releaseUpdates } = useTracker();
+  const { form, setForm, saveItem, addToWishlist, items, wishlistItems, status, clearStatus, loading, initialLoading, releaseUpdates } = useTracker();
   const [media, setMedia] = useState(location.state?.media ?? null);
   const [localizedDescription, setLocalizedDescription] = useState(null);
   const [translationPending, setTranslationPending] = useState(false);
@@ -100,7 +100,9 @@ export function CatalogMediaDetailPage() {
 
   const isVideo = media?.type === "ANIME" || media?.type === "MOVIE";
   const isMovie = media?.type === "MOVIE";
+  const inTracking = items.some((item) => item.catalogMediaId === media?.id);
   const inWishlist = wishlistItems.some((item) => item.catalogMediaId === media?.id);
+  const isRegistered = inTracking || inWishlist;
   const isReleasing = media?.status?.toUpperCase() === "RELEASING";
   const knownTotal = isVideo ? media?.episodes : media?.chapters;
   const maximumUnit = Number((isReleasing ? media?.latestReleasedUnit : knownTotal || media?.latestReleasedUnit)) || 0;
@@ -153,6 +155,7 @@ export function CatalogMediaDetailPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (isRegistered || initialLoading || loading) return;
     const current = Number(form.currentChapter);
     if (!Number.isInteger(current) || current < 0 || (maximumUnit > 0 && current > maximumUnit)) {
       setFormError(t("detail.progressError", { max: maximumUnit }));
@@ -161,7 +164,6 @@ export function CatalogMediaDetailPage() {
     const saved = await saveItem(event);
     if (saved) {
       setRegistrationOpen(false);
-      navigate("/tracking");
     }
   }
 
@@ -198,18 +200,18 @@ export function CatalogMediaDetailPage() {
       <section className="detail-actions-panel panel" aria-labelledby="detail-actions-title">
         <div>
           <span className="eyebrow">{t("detail.yourLibrary")}</span>
-          <h2 id="detail-actions-title">{t("detail.whatNext")}</h2>
-          <p>{t("detail.actionHint")}</p>
+          <h2 id="detail-actions-title">{t(inTracking ? "detail.inTracking" : inWishlist ? "detail.inWishlist" : initialLoading ? "common.loading" : "detail.whatNext")}</h2>
+          {!isRegistered && !initialLoading && <p>{t("detail.actionHint")}</p>}
         </div>
-        <div className="detail-primary-actions">
-          <button ref={registerButtonRef} className="primary" type="button" onClick={openRegistration}>
+        {!isRegistered && !initialLoading && <div className="detail-primary-actions">
+          <button ref={registerButtonRef} className="primary" type="button" disabled={loading} onClick={openRegistration}>
             {isVideo ? <Eye size={18} /> : <BookOpen size={18} />}
             {isVideo ? t("detail.registerViewing") : t("detail.registerReading")}
           </button>
-          <button className="ghost" type="button" disabled={loading || inWishlist} onClick={savePending}>
-            <BookMarked size={18} /> {t(inWishlist ? "detail.inWishlist" : "detail.addWishlist")}
+          <button className="ghost" type="button" disabled={loading} onClick={savePending}>
+            <BookMarked size={18} /> {t("detail.addWishlist")}
           </button>
-        </div>
+        </div>}
         {!registrationOpen && <Notice message={status} onClose={clearStatus} />}
       </section>
 

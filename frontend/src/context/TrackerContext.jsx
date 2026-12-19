@@ -222,13 +222,13 @@ export function TrackerProvider({ children }) {
     catch (error) { setStatus(error.message); return null; }
   }
 
-  async function loadItems() {
+  async function loadItems({ preserveStatus = false } = {}) {
     if (!token) {
       return;
     }
 
     setLoading(true);
-    setStatus("");
+    if (!preserveStatus) setStatus("");
     try {
       const data = await apiRequest("/api/tracks", {}, token);
       setItems(data);
@@ -256,7 +256,8 @@ export function TrackerProvider({ children }) {
     setLoading(true);
     setStatus("");
     try {
-      await apiRequest("/api/wishlist", { method: "POST", body: JSON.stringify({ catalogMediaId, favorite }) }, token);
+      const saved = await apiRequest("/api/wishlist", { method: "POST", body: JSON.stringify({ catalogMediaId, favorite }) }, token);
+      setWishlistItems((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
       setStatus(t("status.wishlistCreated"));
       await loadWishlist();
       refreshRecommendations();
@@ -390,16 +391,17 @@ export function TrackerProvider({ children }) {
     };
 
     try {
-      await apiRequest(editingId ? `/api/tracks/${editingId}` : "/api/tracks", {
+      const saved = await apiRequest(editingId ? `/api/tracks/${editingId}` : "/api/tracks", {
         method: editingId ? "PUT" : "POST",
         body: JSON.stringify(payload)
       }, token);
+      setItems((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
       trackEvent(editingId ? "progress_updated" : "title_added");
       setForm(emptyTrackForm);
       setEditingId(null);
       setEditorOpen(false);
       setStatus(editingId ? t("status.updated") : t("status.created"));
-      await loadItems();
+      await loadItems({ preserveStatus: true });
       refreshRecommendations();
       return true;
     } catch (error) {
