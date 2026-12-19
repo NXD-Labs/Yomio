@@ -1,7 +1,7 @@
 import { ChevronDown, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTracker } from "../../context/TrackerContext";
 import { Notice } from "../Notice/Notice";
@@ -11,8 +11,12 @@ import "./CatalogMediaGrid.css";
 
 export function CatalogMediaGrid({ type }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const location = useLocation();
+  const savedView = location.state?.catalogView;
+  const searchTerm = savedView?.query ?? "";
+  const statusFilter = savedView?.status ?? "";
+  const page = savedView?.page ?? 0;
+  const [query, setQuery] = useState(searchTerm);
   const [pageData, setPageData] = useState({ items: [], page: 0, size: 12, totalItems: 0, totalPages: 0 });
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [columns, setColumns] = useState(0);
@@ -23,12 +27,18 @@ export function CatalogMediaGrid({ type }) {
   const { loadCatalogPage, refreshCatalog, status, clearStatus, loading } = useTracker();
   const navigate = useNavigate();
   const title = mediaTypeLabel(type, t).toLowerCase();
+  const size = savedView?.size ?? Math.min(columns * 2, 50);
 
   useEffect(() => {
-    if (token && columns > 0) {
-      loadTypeCatalog(query.trim(), statusFilter, 0, Math.min(columns * 2, 50));
+    setQuery(searchTerm);
+  }, [type, searchTerm]);
+
+  useEffect(() => {
+    if (token && size > 0) {
+      loadTypeCatalog(searchTerm, statusFilter, page, size);
     }
-  }, [type, token, columns]);
+    return () => { catalogRequestRef.current += 1; };
+  }, [type, token, searchTerm, statusFilter, page, size]);
 
   useEffect(() => {
     if (!gridRef.current) return undefined;
@@ -43,10 +53,11 @@ export function CatalogMediaGrid({ type }) {
   const sizeOptions = useMemo(() => {
     const visibleColumns = Math.max(columns, 1);
     const options = [2, 3, 4].map((rows) => visibleColumns * rows).filter((value) => value <= 50);
-    return options.length ? options : [50];
-  }, [columns]);
+    if (size > 0 && !options.includes(size)) options.push(size);
+    return options.length ? options.sort((a, b) => a - b) : [50];
+  }, [columns, size]);
 
-  async function loadTypeCatalog(searchTerm, status = statusFilter, page = 0, size = pageData.size) {
+  async function loadTypeCatalog(searchTerm, status, page, size) {
     const requestId = catalogRequestRef.current + 1;
     catalogRequestRef.current = requestId;
     setCatalogLoading(true);
@@ -57,24 +68,37 @@ export function CatalogMediaGrid({ type }) {
     }
   }
 
-  async function submitSearch(event) {
+  function changeView(nextQuery, nextStatus, nextPage = 0, nextSize = size || pageData.size) {
+    if (nextQuery === searchTerm && nextStatus === statusFilter && nextPage === page && nextSize === size) {
+      return loadTypeCatalog(nextQuery, nextStatus, nextPage, nextSize);
+    }
+    navigate(location.pathname, {
+      replace: true,
+      state: { catalogView: { query: nextQuery, status: nextStatus, page: nextPage, size: nextSize } }
+    });
+  }
+
+  function submitSearch(event) {
     event.preventDefault();
-    await loadTypeCatalog(query.trim(), statusFilter, 0);
+    changeView(query.trim(), statusFilter);
   }
 
   async function refreshFromProvider() {
+    const requestId = catalogRequestRef.current;
     await refreshCatalog(type);
-    await loadTypeCatalog(query.trim(), statusFilter, 0);
+    if (requestId === catalogRequestRef.current) {
+      changeView(query.trim(), statusFilter);
+    }
   }
 
-  async function clearSearch() {
+  function clearSearch() {
     setQuery("");
     searchInputRef.current?.focus();
-    await loadTypeCatalog("", statusFilter, 0);
+    changeView("", statusFilter);
   }
 
   function useMedia(media) {
-    navigate(`/catalog/${type.toLowerCase()}/${media.id}`, { state: { media } });
+    navigate(`/catalog/${type.toLowerCase()}/${media.id}`, { state: { media, fromCatalog: true } });
   }
 
   return (
@@ -108,8 +132,7 @@ export function CatalogMediaGrid({ type }) {
           <span className="catalog-select-shell">
             <select value={statusFilter} onChange={(event) => {
               const nextStatus = event.target.value;
-              setStatusFilter(nextStatus);
-              loadTypeCatalog(query.trim(), nextStatus, 0);
+              changeView(query.trim(), nextStatus);
             }} disabled={catalogLoading}>
               <option value="">{t("catalog.allStatuses")}</option>
               {["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"].map((value) => (
@@ -148,7 +171,7 @@ export function CatalogMediaGrid({ type }) {
                 {media.titleLocalized && media.titleLocalized !== media.title && <small>{media.title}</small>}
                 <p>{buildDetail(media, t)}</p>
                 {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" / ")}</small>}
-                <button className="primary catalog-detail-button" onClick={() => useMedia(media)}>
+                <button className="primary catalog-detail-button" onClick={() => useMedia(media)} disabled={catalogLoading}>
                   <Plus size={14} /> {t("catalog.viewDetails")}
                 </button>
               </div>
@@ -163,8 +186,8 @@ export function CatalogMediaGrid({ type }) {
         totalItems={pageData.totalItems}
         totalPages={pageData.totalPages}
         disabled={catalogLoading}
-        onPageChange={(page) => loadTypeCatalog(query.trim(), statusFilter, page)}
-        onSizeChange={(size) => loadTypeCatalog(query.trim(), statusFilter, 0, size)}
+        onPageChange={(nextPage) => changeView(searchTerm, statusFilter, nextPage)}
+        onSizeChange={(nextSize) => changeView(searchTerm, statusFilter, 0, nextSize)}
       />
     </div>
   );

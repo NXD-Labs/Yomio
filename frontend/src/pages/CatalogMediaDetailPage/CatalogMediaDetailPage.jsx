@@ -178,7 +178,7 @@ export function CatalogMediaDetailPage() {
 
   return (
     <div className="media-detail-page page-stack">
-      <button className="ghost detail-back" type="button" onClick={() => navigate(`/catalog/${type}`)}>
+      <button className="ghost detail-back" type="button" onClick={() => location.state?.fromCatalog ? navigate(-1) : navigate(`/catalog/${type}`)}>
         <ArrowLeft size={18} /> {t("detail.backToCatalog")}
       </button>
 
