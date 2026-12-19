@@ -1,4 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, "") || "";
+export const API_COLD_START_ENABLED = import.meta.env.VITE_API_COLD_START_ENABLED === "true";
 const REQUEST_TIMEOUT_MS = 15_000;
 const STARTUP_TIMEOUT_MS = 90_000;
 

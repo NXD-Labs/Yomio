@@ -7,7 +7,7 @@ import { Notice } from "../../components/Notice/Notice";
 import { YomioLogoSequence } from "../../components/YomioLogoSequence/YomioLogoSequence";
 import { YomioStoryAmbient } from "../../components/YomioStoryAmbient/YomioStoryAmbient";
 import { trackEvent } from "../../services/analytics";
-import { waitForApi } from "../../services/api";
+import { API_COLD_START_ENABLED, waitForApi } from "../../services/api";
 import { publicPath } from "../../lib/publicPath";
 import "./AuthPage.css";
 
@@ -19,7 +19,7 @@ export function AuthPage() {
   const [policiesAccepted, setPoliciesAccepted] = useState(false);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
-  const [apiState, setApiState] = useState("checking");
+  const [apiState, setApiState] = useState(API_COLD_START_ENABLED ? "checking" : "ready");
   const [startupAttempt, setStartupAttempt] = useState(0);
   const { isAuthenticated, login, register } = useAuth();
   const navigate = useNavigate();
@@ -28,7 +28,7 @@ export function AuthPage() {
   const redirectTo = location.state?.from?.pathname || "/";
 
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (isAuthenticated || !API_COLD_START_ENABLED) return;
     const controller = new AbortController();
     waitForApi(controller.signal).then((ready) => {
       if (!controller.signal.aborted) setApiState(ready ? "ready" : "unavailable");
@@ -167,7 +167,7 @@ export function AuthPage() {
           </button>
         </form>
 
-        <div className="auth-api-status">
+        {API_COLD_START_ENABLED && <div className="auth-api-status">
           <span role="status">
             {apiState === "checking" && t("auth.apiStarting")}
             {apiState === "unavailable" && t("auth.apiUnavailable")}
@@ -178,7 +178,7 @@ export function AuthPage() {
               setStartupAttempt((attempt) => attempt + 1);
             }}>{t("auth.apiRetry")}</button>
           )}
-        </div>
+        </div>}
         <Notice message={status} onClose={() => setStatus("")} />
         {mode === "login" && <div className="auth-legal"><Link to="/reset-password">{t("auth.resetForgot")}</Link></div>}
         <nav className="auth-legal" aria-label="Información legal">
