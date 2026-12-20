@@ -1,0 +1,24 @@
+.submission-intro { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.submission-intro p { margin-top: 6px; color: var(--color-text-secondary); max-width: 68ch; }
+.submission-intro > svg { flex: 0 0 auto; color: var(--color-primary-strong); }
+.submission-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.submission-form { margin-top: 16px; }
+.submission-form :is(label, input, select, textarea) { min-width: 0; }
+.submission-form > .primary { justify-self: end; }
+.submission-credit-hint { color: var(--color-text-secondary); font-size: .87rem; line-height: 1.5; }
+.submission-success, .submission-error { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 8px; font-size: .88rem; }
+.submission-success { background: var(--color-primary-soft); color: var(--color-primary-strong); }
+.submission-error { background: var(--color-danger-soft); color: var(--color-danger); }
+.submission-success svg { flex-shrink: 0; }
+.submission-list { display: grid; gap: 10px; }
+.submission-history-item { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; }
+.submission-history-item > div { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.submission-history-item small { display: block; color: var(--color-text-secondary); margin-top: 3px; }
+.submission-history-item a { color: var(--color-primary-strong); font-size: .8rem; }
+.submission-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 9px; font-weight: 700; font-size: .75rem; background: var(--color-control); }
+.submission-status-pending { color: var(--color-warning); background: var(--color-warning-soft); }
+.submission-status-approved { color: var(--color-primary-strong); background: var(--color-primary-soft); }
+.submission-status-rejected { color: var(--color-danger); background: var(--color-danger-soft); }
+.submission-pagination { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 920px) { .submission-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 550px) { .submission-form > .primary { justify-self: stretch; } }

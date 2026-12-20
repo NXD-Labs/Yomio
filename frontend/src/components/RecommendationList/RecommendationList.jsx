@@ -21,7 +21,7 @@ export function RecommendationList({ recommendations, onSelect, onDismiss, conta
   return (
     <div className="catalog-grid recommendations-catalog-grid" ref={containerRef}>
       {recommendations.map((item) => (
-        <article className="catalog-card recommendation-card" key={item.anilistId ?? item.id ?? item.title}>
+        <article className="catalog-card recommendation-card" key={item.id ?? item.anilistId ?? item.title}>
           {item.coverImage
             ? <img src={item.coverImage} alt={item.titleLocalized || item.title} />
             : <div className="catalog-card-placeholder" aria-hidden="true" />}

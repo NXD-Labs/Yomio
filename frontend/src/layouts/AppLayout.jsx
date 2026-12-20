@@ -1,6 +1,6 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
-import { Bookmark, BookOpen, CalendarDays, ChevronDown, ClipboardList, Film, Home, Languages, Library, LogOut, Mail, Menu, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Settings, Shield, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
+import { Bookmark, BookOpen, CalendarDays, ChevronDown, ClipboardList, Film, FilePlus2, Home, Languages, Library, LogOut, Mail, Menu, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Settings, Shield, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -9,6 +9,7 @@ import { AccountSettingsModal } from "../components/AccountSettingsModal/Account
 import { LegalDocumentsModal } from "../components/LegalDocumentsModal/LegalDocumentsModal";
 import { TrackerProvider, useTracker } from "../context/TrackerContext";
 import { useAuth } from "../context/AuthContext";
+import { apiRequest } from "../services/api";
 import { publicPath } from "../lib/publicPath";
 
 gsap.registerPlugin(useGSAP);
@@ -22,6 +23,7 @@ const titlesByPath = {
   "/catalog/manga": "layout.titles.mangaCatalog",
   "/catalog/manhwa": "layout.titles.manhwaCatalog",
   "/catalog/movie": "layout.titles.movieCatalog",
+  "/catalog/submit": "submissions.title",
   "/recommendations": "layout.titles.recommendations",
   "/admin": "layout.titles.admin",
   "/contact": "layout.titles.contact"
@@ -52,8 +54,9 @@ export function AppLayout({ children }) {
 
 function AppShell({ children }) {
   const { t, i18n } = useTranslation();
-  const { user, isAdmin, logout } = useAuth();
-  const { loadItems } = useTracker();
+  const { user, token, isAdmin, logout } = useAuth();
+  const { loadItems, catalogSubmissionRevision } = useTracker();
+  const [pendingSubmissions, setPendingSubmissions] = useState(0);
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -80,6 +83,7 @@ function AppShell({ children }) {
     { to: "/catalog/manga", label: t("layout.nav.mangaCatalog"), icon: Library },
     { to: "/catalog/manhwa", label: t("layout.nav.manhwaCatalog"), icon: BookOpen },
     { to: "/catalog/movie", label: t("layout.nav.movieCatalog"), icon: Film },
+    { to: "/catalog/submit", label: t("submissions.nav"), icon: FilePlus2 },
     { to: "/recommendations", label: t("layout.nav.recommendations"), icon: Sparkles },
     { to: "/contact", label: t("layout.nav.contact"), icon: Mail, className: "contact-link" }
   ];
@@ -90,6 +94,18 @@ function AppShell({ children }) {
       ? "layout.titles.storyWorkspace"
       : detailType ? `layout.titles.${detailType}Catalog` : null;
   const pageTitle = t(titlesByPath[location.pathname] || contextualTitle || "layout.titles.home");
+
+  useEffect(() => {
+    if (!isAdmin || !token) {
+      setPendingSubmissions(0);
+      return;
+    }
+    const controller = new AbortController();
+    apiRequest("/api/admin/catalog-submissions/count", { signal: controller.signal }, token)
+      .then(data => { if (!controller.signal.aborted) setPendingSubmissions(data.pending); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isAdmin, token, catalogSubmissionRevision, location.pathname]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -233,7 +249,6 @@ function AppShell({ children }) {
             <img className="brand-mark" src={publicPath("yomio-icono.png")} alt={t("common.appName")} />
             <div className="brand-copy">
               <img className="brand-logo" src={publicPath("yomio-logo-fondo-oscuro.png")} alt={t("common.appName")} />
-              <span>{user.role}</span>
             </div>
           </div>
         </div>
@@ -288,9 +303,10 @@ function AppShell({ children }) {
               <RefreshCw size={18} />
             </button>
             {isAdmin && (
-              <NavLink to="/admin" className={({ isActive }) => `admin-topbar-link${isActive ? " active" : ""}`} aria-label={t("layout.nav.administration")}>
+              <NavLink to="/admin" className={({ isActive }) => `admin-topbar-link${isActive ? " active" : ""}`} aria-label={pendingSubmissions > 0 ? t("submissions.adminAlert", { count: pendingSubmissions }) : t("layout.nav.administration")}>
                 <Shield size={17} aria-hidden="true" />
                 <span>{t("layout.nav.administration")}</span>
+                {pendingSubmissions > 0 && <strong className="submission-alert-count" aria-live="polite">{pendingSubmissions}</strong>}
               </NavLink>
             )}
             <div className="profile-menu" ref={profileMenuRef}>

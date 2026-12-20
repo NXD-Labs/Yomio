@@ -8,6 +8,7 @@ import { HomePage } from "../pages/HomePage/HomePage";
 import { MangaCatalogPage } from "../pages/MangaCatalogPage/MangaCatalogPage";
 import { ManhwaCatalogPage } from "../pages/ManhwaCatalogPage/ManhwaCatalogPage";
 import { MovieCatalogPage } from "../pages/MovieCatalogPage/MovieCatalogPage";
+import { CatalogSubmissionPage } from "../pages/CatalogSubmissionPage/CatalogSubmissionPage";
 import { CatalogMediaDetailPage } from "../pages/CatalogMediaDetailPage/CatalogMediaDetailPage";
 import { RecommendationsPage } from "../pages/RecommendationsPage/RecommendationsPage";
 import { TrackingPage } from "../pages/TrackingPage/TrackingPage";
@@ -48,6 +49,7 @@ export function AppRoutes() {
           <Route path="catalog/manga" element={<MangaCatalogPage />} />
           <Route path="catalog/manhwa" element={<ManhwaCatalogPage />} />
           <Route path="catalog/movie" element={<MovieCatalogPage />} />
+          <Route path="catalog/submit" element={<CatalogSubmissionPage />} />
           <Route path="catalog/:type/:id" element={<CatalogMediaDetailPage />} />
           <Route path="recommendations" element={<RecommendationsPage />} />
           <Route path="contact" element={<ContactPage />} />

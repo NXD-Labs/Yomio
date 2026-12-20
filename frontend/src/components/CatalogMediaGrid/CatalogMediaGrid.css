@@ -384,3 +384,10 @@
     background: linear-gradient(180deg, transparent 35%, rgba(9, 16, 20, .94) 82%);
   }
 }
+
+.catalog-submission-invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.catalog-submission-invite p { color: var(--color-text-secondary); margin: 0; }
+.catalog-submission-invite a { text-decoration: none; }
+
+.catalog-card-no-cover .catalog-card-body { opacity: 1; transform: none; background: linear-gradient(180deg, #6e807f, #253238); }
+.catalog-card-body .catalog-contributor { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

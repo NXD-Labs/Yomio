@@ -49,6 +49,7 @@ const exactMetadata = {
   "/catalog/manga": { title: "Catálogo de manga | Yomio", description: "Explora manga y conserva tu progreso de lectura." },
   "/catalog/manhwa": { title: "Catálogo de manhwa | Yomio", description: "Descubre manhwa y organiza cada capítulo leído." },
   "/catalog/movie": { title: "Catálogo de películas | Yomio", description: "Organiza películas vistas, pendientes y recomendaciones." },
+  "/catalog/submit": { title: "Proponer una obra | Yomio", description: "Envía una obra a revisión y consulta el estado de tus propuestas.", index: false },
   "/recommendations": { title: "Recomendaciones personales | Yomio", description: "Encuentra nuevas historias basadas en tu biblioteca y preferencias." },
   "/contact": { title: "Contáctanos | Yomio", description: "Envía comentarios, quejas o propuestas de mejora al equipo de administración de Yomio." },
   "/admin": { title: "Administración | Yomio", description: "Herramientas restringidas de administración de Yomio." }

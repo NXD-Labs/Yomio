@@ -1,7 +1,7 @@
-import { ChevronDown, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, FilePlus2, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTracker } from "../../context/TrackerContext";
 import { Notice } from "../Notice/Notice";
@@ -149,6 +149,10 @@ export function CatalogMediaGrid({ type }) {
         )}
       </section>
 
+      <div className="catalog-submission-invite">
+        <p>{t("submissions.catalogHint")}</p>
+        <Link className="ghost" to="/catalog/submit" state={{ type }}><FilePlus2 size={17} /> {t("submissions.nav")}</Link>
+      </div>
       <Notice message={status} onClose={clearStatus} />
 
       <section className="catalog-grid" ref={gridRef}>
@@ -161,9 +165,9 @@ export function CatalogMediaGrid({ type }) {
           </div>
         ) : (
           pageData.items.map((media) => (
-            <article className="catalog-card" key={media.anilistId ?? media.id}>
+            <article className={`catalog-card${media.coverImage ? "" : " catalog-card-no-cover"}`} key={media.id}>
               {media.coverImage
-                ? <img src={media.coverImage} alt={media.titleLocalized || media.title} />
+                ? <img src={media.coverImage} alt={media.titleLocalized || media.title} referrerPolicy="no-referrer" />
                 : <div className="catalog-card-placeholder" aria-hidden="true" />}
               <div className="catalog-card-body" tabIndex="0">
                 <span className="pill">{mediaTypeLabel(media.type, t)}</span>
@@ -171,6 +175,7 @@ export function CatalogMediaGrid({ type }) {
                 {media.titleLocalized && media.titleLocalized !== media.title && <small>{media.title}</small>}
                 <p>{buildDetail(media, t)}</p>
                 {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" / ")}</small>}
+                {media.addedBy && <small className="catalog-contributor">{t("submissions.addedBy", { username: media.addedBy })}</small>}
                 <button className="primary catalog-detail-button" onClick={() => useMedia(media)} disabled={catalogLoading}>
                   <Plus size={14} /> {t("catalog.viewDetails")}
                 </button>

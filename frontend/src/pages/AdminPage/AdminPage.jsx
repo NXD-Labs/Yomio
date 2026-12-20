@@ -6,6 +6,7 @@ import { StatCard } from "../../components/StatCard/StatCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../services/api";
+import { AdminCatalogSubmissions } from "./AdminCatalogSubmissions";
 import { AdminUserActionDialog } from "./AdminUserActionDialog";
 import "./AdminPage.css";
 
@@ -133,6 +134,8 @@ export function AdminPage() {
         <StatCard icon={Inbox} label={t("admin.pendingMessages")} value={overview.unresolvedMessages} detail={t("admin.totalMessages", { count: overview.totalMessages })} />
         <StatCard icon={ShieldCheck} label={t("admin.accessStatus")} value={t("admin.protected")} detail={t("admin.adminOnly")} />
       </section>}
+
+      <AdminCatalogSubmissions refreshKey={refreshKey} />
 
       <div className="admin-dashboard-grid">
         <section className="panel admin-users-panel" aria-labelledby="admin-users-title">

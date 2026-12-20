@@ -28,6 +28,7 @@ export function TrackerProvider({ children }) {
   const [wishlistItems, setWishlistItems] = useState([]);
   const [form, setForm] = useState(emptyTrackForm);
   const [recommendationRevision, setRecommendationRevision] = useState(0);
+  const [catalogSubmissionRevision, setCatalogSubmissionRevision] = useState(0);
   const [editingId, setEditingId] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [status, setStatus] = useState("");
@@ -110,6 +111,9 @@ export function TrackerProvider({ children }) {
         if (event === "ready") {
           retryDelay = 30_000;
           queueRefresh([], true);
+          if (isAdmin) setCatalogSubmissionRevision(previous => previous + 1);
+        } else if (event === "catalog-submissions-updated" && isAdmin) {
+          setCatalogSubmissionRevision(previous => previous + 1);
         } else if (event === "release-updated") {
           try {
             const ids = JSON.parse(data);
@@ -152,7 +156,7 @@ export function TrackerProvider({ children }) {
       window.clearTimeout(hiddenTimer);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [isAuthenticated, token]);
+  }, [isAuthenticated, token, isAdmin]);
 
   useEffect(() => {
     let active = true;
@@ -274,9 +278,11 @@ export function TrackerProvider({ children }) {
     setLoading(true);
     setStatus("");
     try {
-      await apiRequest(`/api/wishlist/${id}/start`, { method: "PATCH" }, token);
+      const saved = await apiRequest(`/api/wishlist/${id}/start`, { method: "PATCH" }, token);
+      setWishlistItems(current => current.filter(item => item.id !== id));
+      setItems(current => [saved, ...current.filter(item => item.id !== saved.id)]);
       setStatus(t("status.wishlistStarted"));
-      await Promise.all([loadWishlist(), loadItems()]);
+      await Promise.all([loadWishlist(), loadItems({ preserveStatus: true })]);
       refreshRecommendations();
       return true;
     } catch (error) {
@@ -428,6 +434,7 @@ export function TrackerProvider({ children }) {
   }
 
   function editItem(item) {
+    setStatus("");
     setEditingId(item.id);
     setForm({
       catalogMediaId: item.catalogMediaId ?? null,
@@ -493,6 +500,7 @@ export function TrackerProvider({ children }) {
     wishlistItems,
     stats,
     recommendationRevision,
+    catalogSubmissionRevision,
     form,
     setForm,
     editingId,
@@ -521,7 +529,7 @@ export function TrackerProvider({ children }) {
     openNewTracking,
     closeEditor,
     resetForm
-  }), [items, wishlistItems, stats, recommendationRevision, form, editingId, editorOpen, status, loading, initialLoading, releaseUpdates, isAdmin, token, t]);
+  }), [items, wishlistItems, stats, recommendationRevision, catalogSubmissionRevision, form, editingId, editorOpen, status, loading, initialLoading, releaseUpdates, isAdmin, token, t]);
 
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
 }
