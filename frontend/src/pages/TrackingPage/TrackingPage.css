@@ -1,10 +1,24 @@
+.app-content:has(> .tracking-page) {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-content:has(> .tracking-page) > .topbar {
+  flex-shrink: 0;
+}
+
 .tracking-page {
   container: tracking / inline-size;
+  flex: 1 0 0;
+  min-height: 26rem;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .tracking-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
   gap: 16px;
   align-items: start;
 }
@@ -12,6 +26,34 @@
 .tracking-library,
 .tracking-recommendations-panel {
   min-width: 0;
+}
+
+.tracking-library {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  min-height: 0;
+}
+
+.tracking-library > .panel-header,
+.tracking-library > .notice,
+.tracking-library > .list-filters {
+  flex-shrink: 0;
+}
+
+.tracking-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  align-content: start;
+  padding: 4px 6px 4px 4px;
+  scroll-padding-block: 4px;
+}
+
+.tracking-list:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 .tracking-recommendations-panel .panel-header {
@@ -37,6 +79,15 @@
 @container tracking (max-width: 50rem) {
   .tracking-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .tracking-library {
+    max-height: clamp(26rem, 72dvh, 42rem);
+  }
+
+  .tracking-list {
+    overscroll-behavior-y: auto;
   }
 }
 

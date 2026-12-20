@@ -1,6 +1,8 @@
 import { Bookmark, Plus, Search, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListFilters, mediaTypeOptions } from "../../components/ListFilters/ListFilters";
+import { mediaMatches } from "../../components/ListFilters/filterMatching";
 import { Notice } from "../../components/Notice/Notice";
 import { WishlistCard } from "../../components/WishlistCard/WishlistCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -17,6 +19,9 @@ export function WishlistPage() {
   const [type, setType] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [listQuery, setListQuery] = useState("");
+  const [listType, setListType] = useState("");
+  const visibleItems = wishlistItems.filter(item => mediaMatches(item, listQuery, listType));
 
   async function search(event) {
     event.preventDefault();
@@ -43,7 +48,11 @@ export function WishlistPage() {
       </button>)}</div>}
       {!searching && results.length === 0 && query && <p className="wishlist-no-results">{t("wishlist.noResults")}</p>}
     </section>}
+    <ListFilters label={t("filters.list")} query={listQuery} onQueryChange={setListQuery}
+      onClear={() => { setListQuery(""); setListType(""); }} fields={[
+        { key: "type", label: t("filters.type"), value: listType, options: mediaTypeOptions(t), onChange: setListType }
+      ]} />
     <Notice message={status} onClose={clearStatus}/>
-    <section className="wishlist-list">{initialLoading ? <LoadingSkeleton variant="list" count={5} label={t("common.loading")} /> : wishlistItems.length === 0 ? <div className="empty"><Bookmark size={34}/><p>{t("wishlist.empty")}</p></div> : wishlistItems.map((item) => <WishlistCard key={item.id} item={item} onStart={startWishlistItem} onDelete={deleteWishlistItem} disabled={loading}/>)}</section>
+    <section className="wishlist-list">{initialLoading ? <LoadingSkeleton variant="list" count={5} label={t("common.loading")} /> : visibleItems.length === 0 ? <div className="empty"><Bookmark size={34}/><p>{t(wishlistItems.length ? "filters.noResults" : "wishlist.empty")}</p></div> : visibleItems.map((item) => <WishlistCard key={item.id} item={item} onStart={startWishlistItem} onDelete={deleteWishlistItem} disabled={loading}/>)}</section>
   </div></section>;
 }

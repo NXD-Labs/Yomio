@@ -6,6 +6,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useTracker } from "../../context/TrackerContext";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { TrackingProgressForm } from "../../components/TrackingProgressForm/TrackingProgressForm";
+import { ListFilters } from "../../components/ListFilters/ListFilters";
+import { textMatches } from "../../components/ListFilters/filterMatching";
 import { Notice } from "../../components/Notice/Notice";
 import { apiRequest } from "../../services/api";
 import "./CatalogMediaDetailPage.css";
@@ -244,6 +246,9 @@ function ChapterReleaseEditor({ mediaId, token }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState([]);
+  const [releaseQuery, setReleaseQuery] = useState("");
+  const visibleReleases = confirmed.filter(release =>
+    textMatches(releaseQuery, release.unit, new Date(release.releaseAt).toLocaleString(), release.sourceUrl));
   const adminPath = `/api/admin/catalog/${mediaId}/chapter-releases`;
 
   useEffect(() => {
@@ -290,7 +295,10 @@ function ChapterReleaseEditor({ mediaId, token }) {
   return <section className="panel stack">
     <h2>{t("calendar.manageChapters")}</h2>
     <p>{t("calendar.manageChaptersHint")}</p>
-    {confirmed.length > 0 && <div className="list">{confirmed.map(release => <button key={release.unit} className="ghost" type="button" onClick={() => selectRelease(release)}>
+    {confirmed.length > 0 && <ListFilters label={t("filters.releases")} queryLabel={t("filters.searchRelease")}
+      query={releaseQuery} onQueryChange={setReleaseQuery} onClear={()=>setReleaseQuery("")} />}
+    {confirmed.length > 0 && visibleReleases.length === 0 && <p className="muted">{t("filters.noResults")}</p>}
+    {visibleReleases.length > 0 && <div className="list">{visibleReleases.map(release => <button key={release.unit} className="ghost" type="button" onClick={() => selectRelease(release)}>
       {t("calendar.chapter", { number: release.unit })} · {new Date(release.releaseAt).toLocaleString()}
     </button>)}</div>}
     <form className="stack" onSubmit={save}>

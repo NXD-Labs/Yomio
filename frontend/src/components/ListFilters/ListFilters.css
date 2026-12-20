@@ -1,0 +1,31 @@
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+.list-filters label { flex: 1 1 8rem; min-width: 0; gap: 4px; font-size: .78rem; }
+.list-filters .list-filter-query { flex: 2 1 11rem; }
+.list-filter-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-inline: 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  background: var(--color-surface-soft);
+}
+.list-filter-input > svg { flex: 0 0 auto; color: var(--color-text-secondary); }
+.list-filter-input input { min-width: 0; min-height: 38px; border: 0; padding: 0; background: transparent; outline: 0; }
+.list-filter-input:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.list-filters select { min-width: 0; min-height: 40px; padding: 6px 8px; }
+.list-filter-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.list-filter-actions:empty { display: none; }
+.list-filter-actions button { min-height: 40px; padding-inline: 10px; white-space: nowrap; font-size: .8rem; }
+@media (max-width: 480px) {
+  .list-filters label { flex-basis: 7rem; }
+  .list-filters .list-filter-query { flex-basis: 100%; }
+}

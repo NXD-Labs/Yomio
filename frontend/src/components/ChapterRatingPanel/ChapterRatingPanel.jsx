@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../services/api";
+import { ListFilters } from "../ListFilters/ListFilters";
+import { textMatches } from "../ListFilters/filterMatching";
 import { Notice } from "../Notice/Notice";
 import { LoadingSkeleton } from "../LoadingSkeleton/LoadingSkeleton";
 import "./ChapterRatingPanel.css";
@@ -16,6 +18,10 @@ export function ChapterRatingPanel({ track, unit, onUnitChange, showUnitSelector
   const [ratingsLoading, setRatingsLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyRating, setHistoryRating] = useState("");
+  const visibleRatings = ratings.filter(item => textMatches(historyQuery, item.unitNumber)
+    && (!historyRating || Number(item.rating) === Number(historyRating)));
   const isVideo = track.type === "ANIME" || track.type === "MOVIE";
   const unitName = isVideo ? t("chapterRatings.episode") : t("chapterRatings.chapter");
   const maxUnit = Math.max(1, Number(track.currentChapter) || 1);
@@ -137,13 +143,17 @@ export function ChapterRatingPanel({ track, unit, onUnitChange, showUnitSelector
         <section className="chapter-rating-history" aria-labelledby="chapter-rating-history-title">
           <header>
             <div><span className="eyebrow">{t("chapterRatings.historyEyebrow")}</span><h3 id="chapter-rating-history-title">{t("chapterRatings.history")}</h3></div>
-            <small>{t("chapterRatings.historyCount", { count: ratings.length })}</small>
+            <small>{t("chapterRatings.historyCount", { count: visibleRatings.length })}</small>
           </header>
+          <ListFilters label={t("filters.ratings")} query={historyQuery} onQueryChange={setHistoryQuery}
+            queryLabel={t("filters.searchUnit")} onClear={() => { setHistoryQuery(""); setHistoryRating(""); }}
+            fields={[{ key: "rating", label: t("filters.rating"), value: historyRating, onChange: setHistoryRating,
+              options: [["", t("common.all")], ...Array.from({ length: 10 }, (_, index) => [String(index + 1), `${index + 1}/10`])] }]} />
           {ratingsLoading && ratings.length === 0 ? (
             <LoadingSkeleton variant="list" count={4} label={t("common.loading")} />
-          ) : ratings.length === 0 ? (
-            <div className="chapter-rating-empty"><Star size={26} /><p>{t("chapterRatings.empty")}</p></div>
-          ) : ratings.map((item) => (
+          ) : visibleRatings.length === 0 ? (
+            <div className="chapter-rating-empty"><Star size={26} /><p>{t(ratings.length ? "filters.noResults" : "chapterRatings.empty")}</p></div>
+          ) : visibleRatings.map((item) => (
             <article className="chapter-rating-row" key={item.id}>
               {pendingDelete === item.id ? (
                 <div className="chapter-rating-delete" role="alertdialog" aria-label={t("chapterRatings.deleteLabel", { number: item.unitNumber })}>

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { apiRequest } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { Link } from "react-router-dom";
+import { ListFilters, mediaTypeOptions } from "../../components/ListFilters/ListFilters";
+import { mediaMatches } from "../../components/ListFilters/filterMatching";
 import { Notice } from "../../components/Notice/Notice";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { useTracker } from "../../context/TrackerContext";
@@ -51,6 +53,8 @@ export function ReleaseCalendarPage({ compact = false }) {
     value.setHours(0, 0, 0, 0);
     return value;
   }, []);
+  const [releaseQuery, setReleaseQuery] = useState("");
+  const [releaseType, setReleaseType] = useState("");
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(new Date()));
   const { token } = useAuth();
@@ -108,13 +112,14 @@ export function ReleaseCalendarPage({ compact = false }) {
     return [...upcoming, ...confirmed].sort((a, b) => a.releaseDate - b.releaseDate);
   }, [items, today, schedule, scheduleError]);
 
-  const eventsByDate = useMemo(() => events.reduce((calendar, event) => {
+  const filteredEvents = useMemo(() => events.filter(event => mediaMatches(event, releaseQuery, releaseType)), [events, releaseQuery, releaseType]);
+  const eventsByDate = useMemo(() => filteredEvents.reduce((calendar, event) => {
     const key = toDateKey(event.releaseDate);
     const dayEvents = calendar.get(key) || [];
     dayEvents.push(event);
     calendar.set(key, dayEvents);
     return calendar;
-  }, new Map()), [events]);
+  }, new Map()), [filteredEvents]);
 
   const selectedEvents = eventsByDate.get(selectedDateKey) || [];
   const selectedDate = useMemo(() => {
@@ -169,6 +174,10 @@ export function ReleaseCalendarPage({ compact = false }) {
       {!compact && items.some(item => ["MANGA", "MANHWA"].includes(item.type) && !item.finished) && <p className="release-source-note">{t("calendar.chapterAvailability")}</p>}
       {scheduleError && <p role="status">{t("calendar.scheduleUnavailable")}</p>}
       <Notice message={status} onClose={clearStatus} />
+      <ListFilters label={t("filters.releases")} query={releaseQuery} onQueryChange={compact ? undefined : setReleaseQuery}
+        onClear={() => { setReleaseQuery(""); setReleaseType(""); }} fields={[
+          { key: "type", label: t("filters.type"), value: releaseType, options: mediaTypeOptions(t), onChange: setReleaseType }
+        ]} />
 
       <div className="release-calendar-layout">
         <section className="release-calendar-panel" aria-label={t("calendar.calendarLabel")}>
@@ -263,7 +272,7 @@ export function ReleaseCalendarPage({ compact = false }) {
           ) : (
             <div className="release-agenda-empty">
               <CalendarClock size={30} />
-              <strong>{events.length === 0 ? t("calendar.emptyTitle") : t("calendar.noDayReleases")}</strong>
+              <strong>{t(events.length === 0 ? "calendar.emptyTitle" : filteredEvents.length === 0 ? "filters.noResults" : "calendar.noDayReleases")}</strong>
               {events.length === 0 && <p>{t("calendar.emptyDescription")}</p>}
               {events.length === 0 && <Link className="ghost" to="/tracking">{t("calendar.goToTracking")}</Link>}
             </div>

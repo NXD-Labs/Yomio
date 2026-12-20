@@ -1,6 +1,8 @@
 import { Activity, Check, Inbox, Pencil, RefreshCw, Search, ShieldCheck, UserCog, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListFilters } from "../../components/ListFilters/ListFilters";
+import { useSubmittedFilters } from "../../components/ListFilters/useSubmittedFilters";
 import { Notice } from "../../components/Notice/Notice";
 import { StatCard } from "../../components/StatCard/StatCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -22,6 +24,10 @@ export function AdminPage() {
   const [overview, setOverview] = useState(EMPTY_OVERVIEW);
   const [userPage, setUserPage] = useState(EMPTY_USERS);
   const [messages, setMessages] = useState([]);
+  const inboxFilters = useSubmittedFilters({ query: "", category: "", resolved: "" });
+  const [messageRevision, setMessageRevision] = useState(0);
+  const [messagesLoading, setMessagesLoading] = useState(true);
+  const [messagesError, setMessagesError] = useState("");
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [usersLoading, setUsersLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
@@ -38,13 +44,9 @@ export function AdminPage() {
     let stale = false;
     setDashboardLoading(true);
     setDashboardError("");
-    Promise.all([
-      apiRequest("/api/admin/overview", {}, token),
-      apiRequest("/api/contact-messages", {}, token)
-    ]).then(([nextOverview, nextMessages]) => {
+    apiRequest("/api/admin/overview", {}, token).then(nextOverview => {
       if (stale) return;
       setOverview(nextOverview);
-      setMessages(nextMessages);
     }).catch((requestError) => {
       if (!stale) setDashboardError(requestError.message);
     }).finally(() => {
@@ -52,6 +54,17 @@ export function AdminPage() {
     });
     return () => { stale = true; };
   }, [refreshKey, token]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMessagesLoading(true);
+    setMessagesError("");
+    apiRequest(`/api/contact-messages?${inboxFilters.queryString}`, { signal: controller.signal }, token)
+      .then(data => { if (!controller.signal.aborted) setMessages(data); })
+      .catch(error => { if (!controller.signal.aborted) setMessagesError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setMessagesLoading(false); });
+    return () => controller.abort();
+  }, [refreshKey, messageRevision, token, inboxFilters.queryString]);
 
   useEffect(() => {
     let stale = false;
@@ -95,6 +108,7 @@ export function AdminPage() {
       setMessages((current) => current.map((item) => item.id === id ? updated : item));
       setOverview((current) => ({ ...current, unresolvedMessages: Math.max(0, current.unresolvedMessages - 1) }));
       setMutationError("");
+      setMessageRevision(value => value + 1);
     } catch (requestError) {
       setMutationError(requestError.message);
     } finally {
@@ -123,10 +137,10 @@ export function AdminPage() {
     <div className="page-stack admin-page">
       <section className="panel admin-command-bar">
         <div><span className="eyebrow">{t("admin.eyebrow")}</span><h2>{t("admin.commandTitle")}</h2><p>{t("admin.commandDescription")}</p></div>
-        <button type="button" className="ghost" onClick={() => setRefreshKey((value) => value + 1)} disabled={dashboardLoading || usersLoading}><RefreshCw size={17} aria-hidden="true" /> {t("admin.refresh")}</button>
+        <button type="button" className="ghost" onClick={() => setRefreshKey((value) => value + 1)} disabled={dashboardLoading || usersLoading || messagesLoading}><RefreshCw size={17} aria-hidden="true" /> {t("admin.refresh")}</button>
       </section>
 
-      <Notice message={mutationStatus || mutationError || usersError || dashboardError} onClose={() => { setMutationStatus(""); setMutationError(""); setUsersError(""); setDashboardError(""); }} />
+      <Notice message={mutationStatus || mutationError || usersError || dashboardError || messagesError} onClose={() => { setMutationStatus(""); setMutationError(""); setUsersError(""); setDashboardError(""); setMessagesError(""); }} />
 
       {dashboardLoading ? <LoadingSkeleton variant="stats" count={4} label={t("common.loading")} /> : <section className="stats-grid admin-stats" aria-label={t("admin.summaryLabel")}>
         <StatCard icon={Users} label={t("admin.totalUsers")} value={overview.totalUsers} detail={t("admin.registeredAccounts")} />
@@ -151,9 +165,16 @@ export function AdminPage() {
           <nav className="admin-pagination" aria-label={t("admin.userPagination")}><span>{t("admin.userRange", { first: firstUser, last: lastUser, total: userPage.totalItems })}</span><div><button type="button" className="ghost" disabled={usersLoading || userPage.page <= 0} onClick={() => setRequestedPage(userPage.page - 1)}>{t("pagination.previous")}</button><span aria-current="page">{t("admin.pageOf", { page: userPage.totalPages ? userPage.page + 1 : 0, total: userPage.totalPages })}</span><button type="button" className="ghost" disabled={usersLoading || userPage.page + 1 >= userPage.totalPages} onClick={() => setRequestedPage(userPage.page + 1)}>{t("pagination.next")}</button></div></nav>
         </section>
 
-        <section className="panel admin-inbox" aria-labelledby="admin-inbox-title" aria-busy={dashboardLoading}>
+        <section className="panel admin-inbox" aria-labelledby="admin-inbox-title" aria-busy={messagesLoading}>
           <div className="panel-header admin-section-heading"><div><span className="eyebrow">{t("admin.inbox")}</span><h2 id="admin-inbox-title">{t("admin.contactMessages")}</h2></div><span className="pill"><Inbox size={14}/>{overview.unresolvedMessages}</span></div>
-          {dashboardLoading ? <LoadingSkeleton variant="list" count={4} label={t("admin.loadingMessages")} /> : messages.length === 0 ? <div className="admin-empty"><Inbox size={28}/><strong>{t("admin.noMessages")}</strong></div> : <div className="admin-message-list">{messages.map((item) => <article key={item.id} className={item.resolvedAt ? "resolved" : ""}><div><span className="pill">{t(`contact.categories.${item.category}`)}</span><time dateTime={item.createdAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></div><h3>{item.subject}</h3><p>{item.message}</p><small>{t("admin.sentBy", { username: item.username })}</small>{!item.resolvedAt && <button className="ghost" disabled={resolvingId === item.id} aria-busy={resolvingId === item.id} onClick={() => resolveMessage(item.id)}><Check size={15}/>{resolvingId === item.id ? t("admin.resolving") : t("admin.markResolved")}</button>}</article>)}</div>}
+          <ListFilters label={t("filters.messages")} queryLabel={t("filters.searchMessage")}
+            query={inboxFilters.draft.query} onQueryChange={value => inboxFilters.change("query", value)}
+            onClear={inboxFilters.clear} onSubmit={inboxFilters.apply} applied={inboxFilters.applied} disabled={messagesLoading}
+            fields={[
+              { key: "category", label: t("filters.category"), value: inboxFilters.draft.category, onChange: value => inboxFilters.change("category", value), options: [["", t("common.all")], ...["COMMENT", "COMPLAINT", "IMPROVEMENT"].map(value => [value, t(`contact.categories.${value}`)])] },
+              { key: "resolved", label: t("filters.status"), value: inboxFilters.draft.resolved, onChange: value => inboxFilters.change("resolved", value), options: [["", t("common.all")], ["false", t("filters.unresolved")], ["true", t("filters.resolved")]] }
+            ]} />
+          {messagesLoading ? <LoadingSkeleton variant="list" count={4} label={t("admin.loadingMessages")} /> : messages.length === 0 ? <div className="admin-empty"><Inbox size={28}/><strong>{t(inboxFilters.applied ? "filters.noResults" : "admin.noMessages")}</strong></div> : <div className="admin-message-list">{messages.map((item) => <article key={item.id} className={item.resolvedAt ? "resolved" : ""}><div><span className="pill">{t(`contact.categories.${item.category}`)}</span><time dateTime={item.createdAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time></div><h3>{item.subject}</h3><p>{item.message}</p><small>{t("admin.sentBy", { username: item.username })}</small>{!item.resolvedAt && <button className="ghost" disabled={resolvingId === item.id} aria-busy={resolvingId === item.id} onClick={() => resolveMessage(item.id)}><Check size={15}/>{resolvingId === item.id ? t("admin.resolving") : t("admin.markResolved")}</button>}</article>)}</div>}
         </section>
       </div>
       <AdminUserActionDialog action={userAction} token={token} onClose={() => setUserAction(null)} onRoleUpdated={roleUpdated} />

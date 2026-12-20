@@ -1,8 +1,11 @@
 import { ArrowRight, BarChart3, BookOpen, Check, Film, Plus, Sparkles } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { RecommendationCarousel } from "../../components/RecommendationCarousel/RecommendationCarousel";
 import { StatCard } from "../../components/StatCard/StatCard";
+import { ListFilters, mediaTypeOptions } from "../../components/ListFilters/ListFilters";
+import { mediaMatches } from "../../components/ListFilters/filterMatching";
 import { TrackCard } from "../../components/TrackCard/TrackCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { useTracker } from "../../context/TrackerContext";
@@ -15,8 +18,10 @@ export function HomePage() {
   const { stats, items, editItem, openNewTracking, initialLoading } = useTracker();
   const { items: recommendations, loading: recommendationsLoading, pending, error, retry } = useRecommendations();
   const navigate = useNavigate();
-  const recentItems = items.slice(0, 4);
-  const firstRecommendations = recommendations.slice(0, 4);
+  const [recentType, setRecentType] = useState("");
+  const [recommendationType, setRecommendationType] = useState("");
+  const recentItems = items.filter(item => mediaMatches(item, "", recentType)).slice(0, 4);
+  const firstRecommendations = recommendations.filter(item => mediaMatches(item, "", recommendationType)).slice(0, 4);
 
   function openEditor(item) {
     editItem(item);
@@ -64,12 +69,15 @@ export function HomePage() {
             </button>
           </div>
 
+          <ListFilters label={t("filters.recentActivity")} onClear={() => setRecentType("")} fields={[
+            { key: "type", label: t("filters.type"), value: recentType, options: mediaTypeOptions(t), onChange: setRecentType }
+          ]} />
           {initialLoading ? (
             <LoadingSkeleton variant="list" count={4} label={t("common.loading")} />
           ) : recentItems.length === 0 ? (
             <div className="empty compact">
               <BookOpen size={30} />
-              <p>{t("home.noTracking")}</p>
+              <p>{t(items.length ? "filters.noResults" : "home.noTracking")}</p>
             </div>
           ) : (
             <div className="list home-tracking-list">
@@ -90,11 +98,16 @@ export function HomePage() {
               {t("home.viewAllRecommendations")} <ArrowRight size={17} />
             </button>
           </div>
+          <ListFilters label={t("filters.recommendations")} onClear={() => setRecommendationType("")} fields={[
+            { key: "type", label: t("filters.type"), value: recommendationType, options: mediaTypeOptions(t), onChange: setRecommendationType }
+          ]} />
           {recommendationsLoading
             ? <LoadingSkeleton variant="list" count={3} label={t("recommendations.calculating")} />
             : pending || error
               ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
-              : <RecommendationCarousel recommendations={firstRecommendations} onSelect={useRecommendation} />}
+              : firstRecommendations.length === 0 && recommendations.length > 0
+                ? <div className="empty compact"><p>{t("filters.noResults")}</p></div>
+                : <RecommendationCarousel key={recommendationType} recommendations={firstRecommendations} onSelect={useRecommendation} />}
           </div>
         </section>
       </section>

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import { useTracker } from "../../context/TrackerContext";
 import { apiRequest } from "../../services/api";
+import { ListFilters, mediaTypeOptions } from "../../components/ListFilters/ListFilters";
+import { useSubmittedFilters } from "../../components/ListFilters/useSubmittedFilters";
 import { Notice } from "../../components/Notice/Notice";
 import { AdminCatalogReviewDialog } from "./AdminCatalogReviewDialog";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -13,6 +15,7 @@ export function AdminCatalogSubmissions({ refreshKey }) {
   const { token } = useAuth();
   const { catalogSubmissionRevision } = useTracker();
   const [page, setPage] = useState(0);
+  const filters = useSubmittedFilters({ query: "", type: "" });
   const [queue, setQueue] = useState({ items: [], totalItems: 0, totalPages: 0 });
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -23,7 +26,9 @@ export function AdminCatalogSubmissions({ refreshKey }) {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    apiRequest(`/api/admin/catalog-submissions?page=${page}`, { signal: controller.signal }, token)
+    const params = new URLSearchParams(filters.queryString);
+    params.set("page", String(page));
+    apiRequest(`/api/admin/catalog-submissions?${params}`, { signal: controller.signal }, token)
       .then(data => {
         if (controller.signal.aborted) return;
         setQueue(data);
@@ -32,7 +37,7 @@ export function AdminCatalogSubmissions({ refreshKey }) {
       .catch(err => { if (!controller.signal.aborted) setMessage(err.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, revision, refreshKey, token, catalogSubmissionRevision]);
+  }, [page, revision, refreshKey, token, catalogSubmissionRevision, filters.queryString]);
 
   function applyResult(updated) {
     if (updated.reviewStatus === "PENDING") {
@@ -75,9 +80,15 @@ export function AdminCatalogSubmissions({ refreshKey }) {
       <span className="pill"><Inbox size={15}/>{t("submissions.pendingCount", { count: queue.totalItems })}</span>
     </div>
     <p className="muted">{t("submissions.reviewHint")}</p>
+    <ListFilters label={t("filters.proposals")} queryLabel={t("filters.searchTitleOrAuthor")}
+      query={filters.draft.query} onQueryChange={value => filters.change("query", value)} applied={filters.applied}
+      disabled={loading || busy !== null} onSubmit={() => { filters.apply(); setPage(0); }}
+      onClear={() => { filters.clear(); setPage(0); }} fields={[
+        { key: "type", label: t("filters.type"), value: filters.draft.type, options: mediaTypeOptions(t), onChange: value => filters.change("type", value) }
+      ]} />
     <Notice message={message} onClose={() => setMessage("")} />
     {loading && queue.items.length === 0 ? <LoadingSkeleton variant="list" count={2} label={t("common.loading")} /> : queue.items.length === 0 ?
-      <div className="empty compact"><Check size={28}/><p>{t("submissions.noPending")}</p></div> :
+      <div className="empty compact"><Check size={28}/><p>{t(filters.applied ? "filters.noResults" : "submissions.noPending")}</p></div> :
       <div className="admin-submission-list">{queue.items.map(item => <article className="admin-submission-card" key={item.id}>
         <div className="admin-submission-details">
           <span className="pill">{t(`common.${item.type.toLowerCase()}`)}</span>

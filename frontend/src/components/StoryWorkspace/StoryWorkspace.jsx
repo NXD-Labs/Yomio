@@ -1,5 +1,8 @@
 import { AlertTriangle, BookmarkPlus, Eye, Heart, Pencil, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ListFilters } from "../ListFilters/ListFilters";
+import { textMatches } from "../ListFilters/filterMatching";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../services/api";
 import { Notice } from "../Notice/Notice";
@@ -8,6 +11,7 @@ import { LoadingSkeleton } from "../LoadingSkeleton/LoadingSkeleton";
 import "./StoryWorkspace.css";
 
 export function StoryWorkspace({ track }) {
+  const { t } = useTranslation();
   const { token } = useAuth();
   const [tab, setTab] = useState("resume");
   const [unit, setUnit] = useState(Math.max(1, track.currentChapter || 1));
@@ -24,6 +28,11 @@ export function StoryWorkspace({ track }) {
   const [reportReason, setReportReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [noteQuery, setNoteQuery] = useState("");
+  const [commentQuery, setCommentQuery] = useState("");
+  const visibleNotes = notes.filter(item => textMatches(noteQuery, item.content, item.unitNumber));
+  const visibleComments = (thread?.comments || []).filter(item =>
+    textMatches(commentQuery, item.author, item.contentHidden ? null : item.body));
 
   useEffect(() => { loadPrivate(); }, [track.catalogMediaId, track.currentChapter]);
   useEffect(() => { loadThread(); }, [unit, revealFuture, revealSpoilers]);
@@ -85,7 +94,7 @@ export function StoryWorkspace({ track }) {
         <button className="primary" disabled={busy || !canWrite || !note.trim()}>{editingNoteId ? "Actualizar nota" : "Guardar nota"}</button>
         {!canWrite && <small className="inline-warning">Avanza hasta este punto para guardar una nota.</small>}
       </form>
-      <section className="story-history"><h3>Notas anteriores</h3>{latestNote && <p className="resume-callout">Última nota compatible: punto {latestNote.unitNumber} · {new Date(latestNote.updatedAt).toLocaleDateString()}</p>}{notes.length===0?<p className="muted">Aún no has guardado notas.</p>:notes.map(item=><article className="private-note" key={item.id}><div><strong>Punto {item.unitNumber}</strong><small>{new Date(item.updatedAt).toLocaleString()}</small></div><p>{item.content}</p><div className="private-note-actions"><button className="icon-button" type="button" aria-label="Editar nota" onClick={()=>{setUnit(item.unitNumber);setNote(item.content);setEditingNoteId(item.id)}}><Pencil size={16}/></button><button className="icon-button" type="button" aria-label="Eliminar nota" onClick={()=>removeNote(item.id)}><Trash2 size={16}/></button></div></article>)}</section>
+      <section className="story-history"><h3>Notas anteriores</h3><ListFilters label={t("filters.notes")} queryLabel={t("filters.searchNote")} query={noteQuery} onQueryChange={setNoteQuery} onClear={()=>setNoteQuery("")} />{latestNote && <p className="resume-callout">Última nota compatible: punto {latestNote.unitNumber} · {new Date(latestNote.updatedAt).toLocaleDateString()}</p>}{visibleNotes.length===0?<p className="muted">{notes.length ? t("filters.noResults") : "Aún no has guardado notas."}</p>:visibleNotes.map(item=><article className="private-note" key={item.id}><div><strong>Punto {item.unitNumber}</strong><small>{new Date(item.updatedAt).toLocaleString()}</small></div><p>{item.content}</p><div className="private-note-actions"><button className="icon-button" type="button" aria-label="Editar nota" onClick={()=>{setUnit(item.unitNumber);setNote(item.content);setEditingNoteId(item.id)}}><Pencil size={16}/></button><button className="icon-button" type="button" aria-label="Eliminar nota" onClick={()=>removeNote(item.id)}><Trash2 size={16}/></button></div></article>)}</section>
     </div>}
 
     {tab === "ratings" && <ChapterRatingPanel track={track} unit={unit} onUnitChange={setUnit} />}
@@ -93,7 +102,8 @@ export function StoryWorkspace({ track }) {
     {tab === "community" && <section className="community-panel">
       {thread?.locked ? <div className="spoiler-lock"><AlertTriangle size={28}/><h3>Conversación protegida</h3><p>{thread.lockReason}</p><button className="primary" type="button" onClick={()=>setRevealFuture(true)}><Eye size={17}/> Revelar bajo mi responsabilidad</button></div> : <>
         <div className="community-toolbar"><p>{busy?'Cargando conversación…':`${thread?.comments.length||0} comentarios en el punto ${unit}`}</p><label><input type="checkbox" checked={revealSpoilers} onChange={(e)=>setRevealSpoilers(e.target.checked)}/> Revelar spoilers marcados</label></div>
-        <div className="comment-list">{busy && !thread ? <LoadingSkeleton variant="list" count={4} label="Cargando conversación…" /> : <>{thread?.comments.length===0&&<p className="muted">Sé la primera persona en comentar este punto.</p>}{thread?.comments.map(item=><article className={`comment-card${item.parentId?' reply':''}`} key={item.id}><header><strong>{item.author}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></header>{item.contentHidden?<div className="manual-spoiler"><Eye size={18}/><span>Spoiler marcado por su autor</span></div>:<p>{item.body}</p>}<footer><button type="button" onClick={()=>react(item.id)} className={item.reactedByMe?'active':''}><Heart size={15}/> {item.reactions}</button><button type="button" disabled={!canWrite} onClick={()=>setReplyTo(item.id)}>Responder</button><button type="button" onClick={()=>setReporting(item.id)}>Denunciar</button></footer>{reporting===item.id&&<div className="report-row"><input value={reportReason} onChange={(e)=>setReportReason(e.target.value)} placeholder="Motivo de la denuncia" maxLength="500"/><button type="button" onClick={()=>report(item.id)}>Enviar</button></div>}</article>)}</>}</div>
+        <ListFilters label={t("filters.comments")} queryLabel={t("filters.searchComment")} query={commentQuery} onQueryChange={setCommentQuery} onClear={()=>setCommentQuery("")} />
+        <div className="comment-list">{busy && !thread ? <LoadingSkeleton variant="list" count={4} label="Cargando conversación…" /> : <>{thread && visibleComments.length===0&&<p className="muted">{thread.comments.length ? t("filters.noResults") : "Sé la primera persona en comentar este punto."}</p>}{visibleComments.map(item=><article className={`comment-card${item.parentId?' reply':''}`} key={item.id}><header><strong>{item.author}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></header>{item.contentHidden?<div className="manual-spoiler"><Eye size={18}/><span>Spoiler marcado por su autor</span></div>:<p>{item.body}</p>}<footer><button type="button" onClick={()=>react(item.id)} className={item.reactedByMe?'active':''}><Heart size={15}/> {item.reactions}</button><button type="button" disabled={!canWrite} onClick={()=>setReplyTo(item.id)}>Responder</button><button type="button" onClick={()=>setReporting(item.id)}>Denunciar</button></footer>{reporting===item.id&&<div className="report-row"><input value={reportReason} onChange={(e)=>setReportReason(e.target.value)} placeholder="Motivo de la denuncia" maxLength="500"/><button type="button" onClick={()=>report(item.id)}>Enviar</button></div>}</article>)}</>}</div>
         {canWrite&&<form noValidate className="comment-compose" onSubmit={addComment}>{replyTo&&<p>Respondiendo al comentario #{replyTo} <button type="button" onClick={()=>setReplyTo(null)}>Cancelar</button></p>}<label>Tu comentario<textarea rows="3" maxLength="2000" value={comment} onChange={(e)=>setComment(e.target.value)} placeholder="Comenta solo sobre lo ocurrido hasta este punto…"/></label><label className="spoiler-check"><input type="checkbox" checked={spoiler} onChange={(e)=>setSpoiler(e.target.checked)}/> Marcar como spoiler</label><button className="primary" disabled={busy||!comment.trim()}><Send size={17}/> Publicar comentario</button></form>}
       </>}
     </section>}

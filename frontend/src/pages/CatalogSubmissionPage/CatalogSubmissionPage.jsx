@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { ListFilters, mediaTypeOptions } from "../../components/ListFilters/ListFilters";
+import { useSubmittedFilters } from "../../components/ListFilters/useSubmittedFilters";
 import { Notice } from "../../components/Notice/Notice";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { apiRequest } from "../../services/api";
@@ -16,6 +18,7 @@ export function CatalogSubmissionPage() {
   const initialType = TYPES.includes(location.state?.type) ? location.state.type : "ANIME";
   const [form, setForm] = useState(() => emptyForm(initialType));
   const [page, setPage] = useState(0);
+  const filters = useSubmittedFilters({ query: "", type: "", status: "" });
   const [history, setHistory] = useState({ items: [], totalPages: 0, page: 0 });
   const [revision, setRevision] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -28,12 +31,14 @@ export function CatalogSubmissionPage() {
     const controller = new AbortController();
     setHistoryLoading(true);
     setHistoryError("");
-    apiRequest(`/api/catalog-submissions?page=${page}`, { signal: controller.signal }, token)
-      .then(data => { if (!controller.signal.aborted) setHistory(data); })
+    const params = new URLSearchParams(filters.queryString);
+    params.set("page", String(page));
+    apiRequest(`/api/catalog-submissions?${params}`, { signal: controller.signal }, token)
+      .then(data => { if (!controller.signal.aborted) { setHistory(data); if (page > 0 && page >= data.totalPages) setPage(Math.max(0, data.totalPages - 1)); } })
       .catch(err => { if (!controller.signal.aborted) setHistoryError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
     return () => controller.abort();
-  }, [token, page, revision]);
+  }, [token, page, revision, filters.queryString]);
 
   function field(name, value) {
     setForm(previous => ({ ...previous, [name]: value }));
@@ -54,6 +59,7 @@ export function CatalogSubmissionPage() {
       setMessage(t("submissions.sent"));
       setForm(emptyForm(form.type));
       setPage(0);
+      filters.clear();
       setRevision(value => value + 1);
     } catch (requestError) {
       setError(requestError.message);
@@ -80,9 +86,15 @@ export function CatalogSubmissionPage() {
       </section>
       <section className="panel submission-history">
         <div className="panel-header"><h2>{t("submissions.mine")}</h2><button className="ghost" onClick={() => setRevision(value => value + 1)}>{t("common.reload")}</button></div>
+        <ListFilters label={t("filters.proposals")} query={filters.draft.query} onQueryChange={value => filters.change("query", value)}
+          applied={filters.applied} disabled={historyLoading} onSubmit={() => { filters.apply(); setPage(0); }}
+          onClear={() => { filters.clear(); setPage(0); }} fields={[
+            { key: "type", label: t("filters.type"), value: filters.draft.type, options: mediaTypeOptions(t), onChange: value => filters.change("type", value) },
+            { key: "status", label: t("filters.status"), value: filters.draft.status, options: [["", t("common.all")], ...["PENDING", "APPROVED", "REJECTED"].map(value => [value, t(`submissions.states.${value}`)])], onChange: value => filters.change("status", value) }
+          ]} />
         <Notice message={historyError} onClose={() => setHistoryError("")} />
         {historyLoading ? <LoadingSkeleton variant="list" count={3} label={t("common.loading")} /> : history.items.length === 0 ?
-          <div className="empty compact"><BookOpen size={28}/><p>{t("submissions.noMine")}</p></div> :
+          <div className="empty compact"><BookOpen size={28}/><p>{t(filters.applied ? "filters.noResults" : "submissions.noMine")}</p></div> :
           <div className="submission-list">{history.items.map(item => <article key={item.id} className="submission-history-item">
             <div><strong>{item.title}</strong><small>{t(`common.${item.type.toLowerCase()}`)}</small></div>
             <span className={`submission-status submission-status-${item.reviewStatus.toLowerCase()}`}>{t(`submissions.states.${item.reviewStatus}`)}</span>
