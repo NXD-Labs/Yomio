@@ -1,7 +1,7 @@
 import { Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { RecommendationList } from "../../components/RecommendationList/RecommendationList";
 import { Notice } from "../../components/Notice/Notice";
 import { CatalogPagination } from "../../components/CatalogPagination/CatalogPagination";
@@ -16,14 +16,23 @@ export function RecommendationsPage() {
   const { isAdmin, token } = useAuth();
   const { refreshCatalog, openNewTracking, dismissRecommendation, loadRecommendationPreferences, saveRecommendationPreferences, status, clearStatus, loading } = useTracker();
   const navigate = useNavigate();
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(12);
+  const location = useLocation();
+  const view = location.state?.recommendationView ?? {};
   const [columns, setColumns] = useState(0);
-  const [typeFilter, setTypeFilter] = useState("ANIME");
-  const [genre, setGenre] = useState("");
-  const [publicationStatus, setPublicationStatus] = useState("");
-  const [maxLength, setMaxLength] = useState("");
-  const [includeFinished, setIncludeFinished] = useState(false);
+  const page = view.page ?? 0;
+  const size = view.size ?? (columns > 0 ? Math.min(columns * 2, 50) : 12);
+  const typeFilter = view.type ?? "ANIME";
+  const genre = view.genre ?? "";
+  const publicationStatus = view.status ?? "";
+  const maxLength = view.maxLength ?? "";
+  const includeFinished = view.includeFinished ?? false;
+
+  function changeView(changes) {
+    navigate(location.pathname, {
+      replace: true,
+      state: { recommendationView: { ...view, size, page: 0, ...changes } }
+    });
+  }
   const [tasteGenres, setTasteGenres] = useState("");
   const [tasteFormats, setTasteFormats] = useState(["ANIME", "MANGA", "MANHWA", "MOVIE"]);
   const { items: recommendations, loading: recommendationsLoading, pending, error, retry } = useRecommendations({
@@ -31,8 +40,6 @@ export function RecommendationsPage() {
     maxLength: Number.isSafeInteger(Number(maxLength)) && Number(maxLength) > 0 ? maxLength : "", includeFinished
   }, 300);
   const gridRef = useRef(null);
-
-  useEffect(() => { setPage(0); }, [typeFilter, genre, publicationStatus, maxLength, includeFinished]);
 
   useEffect(() => {
     let active = true;
@@ -61,28 +68,24 @@ export function RecommendationsPage() {
     return () => observer.disconnect();
   }, [recommendations.length]);
 
-  useEffect(() => {
-    if (columns > 0) {
-      setSize(Math.min(columns * 2, 50));
-      setPage(0);
-    }
-  }, [columns]);
-
   const sizeOptions = useMemo(() => {
     const visibleColumns = Math.max(columns, 1);
     const options = [2, 3, 4].map((rows) => visibleColumns * rows).filter((value) => value <= 50);
-    return options.length ? options : [50];
-  }, [columns]);
+    if (!options.includes(size)) options.push(size);
+    return options.sort((a, b) => a - b);
+  }, [columns, size]);
   const filteredRecommendations = useMemo(() => recommendations.filter((item) => item.type === typeFilter), [recommendations, typeFilter]);
   const totalPages = Math.ceil(filteredRecommendations.length / size);
   const visibleRecommendations = filteredRecommendations.slice(page * size, (page + 1) * size);
 
   useEffect(() => {
-    if (page > 0 && page >= totalPages) setPage(Math.max(totalPages - 1, 0));
-  }, [page, totalPages]);
+    if (!recommendationsLoading && !pending && !error && page > 0 && page >= totalPages) {
+      changeView({ page: Math.max(totalPages - 1, 0) });
+    }
+  }, [page, totalPages, recommendationsLoading, pending, error]);
 
   function useRecommendation(item) {
-    navigate(`/catalog/${item.type.toLowerCase()}/${item.id}`, { state: { media: item } });
+    navigate(`/catalog/${item.type.toLowerCase()}/${item.id}`, { state: { media: item, fromRecommendations: true } });
   }
 
   return (
@@ -105,7 +108,7 @@ export function RecommendationsPage() {
       <div className="recommendation-filters" aria-label={t("recommendations.filterByType")}>
         {["ANIME", "MANGA", "MANHWA", "MOVIE"].map((value) => (
           <button type="button" key={value} className={typeFilter === value ? "active" : ""}
-            onClick={() => { setTypeFilter(value); setPage(0); }}>
+            onClick={() => changeView({ type: value })}>
             {t(`common.${value.toLowerCase()}`)}
           </button>
         ))}
@@ -131,25 +134,22 @@ export function RecommendationsPage() {
         </div>
       </details>
       <div className="recommendation-advanced-filters">
-        <label>{t("recommendations.genre")}<input value={genre} onChange={event => setGenre(event.target.value)} placeholder={t("recommendations.genreExampleSingle")} /></label>
+        <label>{t("recommendations.genre")}<input value={genre} onChange={event => changeView({ genre: event.target.value })} placeholder={t("recommendations.genreExampleSingle")} /></label>
         <label>{t("recommendations.publication")}
-          <select value={publicationStatus} onChange={event => setPublicationStatus(event.target.value)}>
+          <select value={publicationStatus} onChange={event => changeView({ status: event.target.value })}>
             <option value="">{t("recommendations.anyStatus")}</option>
             {['RELEASING', 'FINISHED', 'NOT_YET_RELEASED'].map(value => <option key={value} value={value}>{t(`catalog.statuses.${value}`, { defaultValue: value })}</option>)}
           </select>
         </label>
-        <label>{t("recommendations.maxLength")}<input type="number" min="1" step="1" value={maxLength} onChange={event => setMaxLength(event.target.value)} placeholder={t("recommendations.noLimit")} /></label>
-        <label className="recommendation-check"><input type="checkbox" checked={includeFinished} onChange={event => setIncludeFinished(event.target.checked)} /> {t("recommendations.includeFinished")}</label>
+        <label>{t("recommendations.maxLength")}<input type="number" min="1" step="1" value={maxLength} onChange={event => changeView({ maxLength: event.target.value })} placeholder={t("recommendations.noLimit")} /></label>
+        <label className="recommendation-check"><input type="checkbox" checked={includeFinished} onChange={event => changeView({ includeFinished: event.target.checked })} /> {t("recommendations.includeFinished")}</label>
       </div>
       {recommendationsLoading
         ? <LoadingSkeleton variant="media-grid" count={size} label={t("recommendations.calculating")} />
         : pending || error ? <div className="empty compact" role="status"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
         : <RecommendationList recommendations={visibleRecommendations} onSelect={useRecommendation} onDismiss={dismissRecommendation} containerRef={gridRef} />}
       <CatalogPagination page={page} size={size} sizeOptions={sizeOptions} totalItems={filteredRecommendations.length}
-        totalPages={totalPages} disabled={loading || recommendationsLoading || pending} onPageChange={setPage} onSizeChange={(nextSize) => {
-          setSize(nextSize);
-          setPage(0);
-        }} />
+        totalPages={totalPages} disabled={loading || recommendationsLoading || pending} onPageChange={nextPage => changeView({ page: nextPage })} onSizeChange={nextSize => changeView({ size: nextSize })} />
       <Notice message={status} onClose={clearStatus} />
     </div>
   );

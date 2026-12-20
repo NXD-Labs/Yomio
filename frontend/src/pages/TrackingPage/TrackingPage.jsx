@@ -53,7 +53,7 @@ export function TrackingPage() {
   }
 
   function openRecommendation(item) {
-    navigate(`/catalog/${item.type.toLowerCase()}/${item.id}`, { state: { media: item } });
+    navigate(`/catalog/${item.type.toLowerCase()}/${item.id}`, { state: { media: item, recommendationView: { type: item.type } } });
   }
 
   return (

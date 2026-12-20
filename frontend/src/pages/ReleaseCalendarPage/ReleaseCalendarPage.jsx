@@ -112,7 +112,7 @@ export function ReleaseCalendarPage({ compact = false }) {
     return [...upcoming, ...confirmed].sort((a, b) => a.releaseDate - b.releaseDate);
   }, [items, today, schedule, scheduleError]);
 
-  const filteredEvents = useMemo(() => events.filter(event => mediaMatches(event, releaseQuery, releaseType)), [events, releaseQuery, releaseType]);
+  const filteredEvents = useMemo(() => compact ? events : events.filter(event => mediaMatches(event, releaseQuery, releaseType)), [compact, events, releaseQuery, releaseType]);
   const eventsByDate = useMemo(() => filteredEvents.reduce((calendar, event) => {
     const key = toDateKey(event.releaseDate);
     const dayEvents = calendar.get(key) || [];
@@ -174,10 +174,10 @@ export function ReleaseCalendarPage({ compact = false }) {
       {!compact && items.some(item => ["MANGA", "MANHWA"].includes(item.type) && !item.finished) && <p className="release-source-note">{t("calendar.chapterAvailability")}</p>}
       {scheduleError && <p role="status">{t("calendar.scheduleUnavailable")}</p>}
       <Notice message={status} onClose={clearStatus} />
-      <ListFilters label={t("filters.releases")} query={releaseQuery} onQueryChange={compact ? undefined : setReleaseQuery}
+      {!compact && <ListFilters label={t("filters.releases")} query={releaseQuery} onQueryChange={setReleaseQuery}
         onClear={() => { setReleaseQuery(""); setReleaseType(""); }} fields={[
           { key: "type", label: t("filters.type"), value: releaseType, options: mediaTypeOptions(t), onChange: setReleaseType }
-        ]} />
+        ]} />}
 
       <div className="release-calendar-layout">
         <section className="release-calendar-panel" aria-label={t("calendar.calendarLabel")}>

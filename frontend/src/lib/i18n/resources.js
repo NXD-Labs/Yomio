@@ -419,6 +419,7 @@ export const resources = {
         originalDescription: "Sinopsis en el idioma de la fuente.",
         backToCatalog: "Volver al catalogo",
         backToWishlist: "Volver a pendientes",
+        backToRecommendations: "Volver a recomendaciones",
         yourLibrary: "Tu biblioteca",
         whatNext: "¿Qué quieres hacer con esta obra?",
         actionHint: "Registra tu progreso ahora o guárdala para más adelante.",
@@ -1016,6 +1017,7 @@ export const resources = {
       detail: {
         backToCatalog: "Back to catalog",
         backToWishlist: "Back to wishlist",
+        backToRecommendations: "Back to recommendations",
         yourLibrary: "Your library",
         whatNext: "What do you want to do with this title?",
         actionHint: "Log your progress now or save it for later.",

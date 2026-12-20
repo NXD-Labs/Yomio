@@ -129,13 +129,24 @@ export function CatalogMediaDetailPage() {
     await addToWishlist(media.id, false);
   }
 
+  const fromRecommendations = location.state?.fromRecommendations;
+  const recommendationView = location.state?.recommendationView;
+  const backLabel = fromRecommendations || recommendationView ? "detail.backToRecommendations"
+    : location.state?.fromWishlist ? "detail.backToWishlist" : "detail.backToCatalog";
+
+  function returnToList() {
+    if (fromRecommendations || location.state?.fromCatalog) navigate(-1);
+    else if (recommendationView) navigate("/recommendations", { state: { recommendationView } });
+    else if (location.state?.fromWishlist) navigate("/wishlist");
+    else navigate(`/catalog/${type}`);
+  }
   if (detailLoading) return <LoadingSkeleton variant="detail" label={t("common.loading")} />;
   if (!media) return <div className="empty"><BookOpen size={34} /><p>{t("detail.notFound")}</p></div>;
 
   return (
     <div className="media-detail-page page-stack">
-      <button className="ghost detail-back" type="button" onClick={() => location.state?.fromWishlist ? navigate("/wishlist") : location.state?.fromCatalog ? navigate(-1) : navigate(`/catalog/${type}`)}>
-        <ArrowLeft size={18} /> {t(location.state?.fromWishlist ? "detail.backToWishlist" : "detail.backToCatalog")}
+      <button className="ghost detail-back" type="button" onClick={returnToList}>
+        <ArrowLeft size={18} /> {t(backLabel)}
       </button>
 
       <section className="media-detail-hero panel">

@@ -83,27 +83,32 @@
 .catalog-picker-search > label { margin-bottom: 6px; }
 
 .segmented-control {
-  display: inline-grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: 100%;
-  padding: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
   border-radius: 8px;
-  background: #e8edf0;
+  background: var(--color-control);
 }
 
 .segmented-control button {
   min-width: 0;
-  min-height: 36px;
+  min-height: 30px;
   padding: 0 12px;
   border-radius: 6px;
   background: transparent;
-  color: #52616b;
-  font-weight: 800;
+  color: var(--color-text-secondary);
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .segmented-control .active {
-  background: #ffffff;
-  color: #263038;
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
   box-shadow: 0 8px 18px rgba(31, 37, 43, 0.08);
 }
 
@@ -192,11 +197,7 @@
     padding-inline: 14px;
   }
 
-  .segmented-control {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
-  }
-
-  .segmented-control button { min-height: 44px; padding-inline: 4px; }
+  .segmented-control button { min-height: 44px; padding-inline: 10px; }
   .catalog-picker-list { max-height: none; overflow: visible; padding-right: 0; }
   .tracking-form-actions { flex-wrap: wrap; }
 }
