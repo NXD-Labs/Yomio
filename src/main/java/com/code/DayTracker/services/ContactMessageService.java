@@ -3,6 +3,7 @@ package com.code.DayTracker.services;
 import com.code.DayTracker.dto.ContactMessageRequest;
 import com.code.DayTracker.dto.ContactMessageResponse;
 import com.code.DayTracker.models.ContactMessage;
+import com.code.DayTracker.models.ContactCategory;
 import com.code.DayTracker.repositories.ContactMessageRepository;
 import com.code.DayTracker.repositories.UserRepository;
 import java.util.List;
@@ -23,6 +24,13 @@ public class ContactMessageService {
     }
     @Transactional(readOnly = true)
     public List<ContactMessageResponse> list() { return messages.findAllForAdmin(PageRequest.of(0, 100)).stream().map(ContactMessageResponse::from).toList(); }
+    @Transactional(readOnly = true)
+    public List<ContactMessageResponse> list(String query, ContactCategory category, Boolean resolved) {
+        if ((query == null || query.isBlank()) && category == null && resolved == null) return list();
+        return messages.searchForAdmin(query, category, resolved, PageRequest.of(0, 100))
+                .map(ContactMessageResponse::from).getContent();
+    }
+
     @Transactional
     public ContactMessageResponse resolve(Long id) {
         var message = messages.findById(id).orElseThrow(() -> new IllegalArgumentException("Contact message not found"));

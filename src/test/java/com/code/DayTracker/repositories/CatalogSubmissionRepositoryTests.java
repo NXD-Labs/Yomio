@@ -79,4 +79,34 @@ class CatalogSubmissionRepositoryTests {
         assertThat(submissions.mine(otherUsername, 0, 10).items()).isEmpty();
         assertThat(catalog.search(title, MediaType.MANGA, 10)).isEmpty();
     }
+
+    @Test
+    void filtersBeforePaginationAndPreservesOwnershipAndReviewState() {
+        String suffix = UUID.randomUUID().toString();
+        String username = "reader-" + suffix;
+        String otherUsername = "other-" + suffix;
+        users.save(new AppUser(username, username + "@example.test", "unused", Role.USER));
+        users.save(new AppUser(otherUsername, otherUsername + "@example.test", "unused", Role.USER));
+        var first = submissions.submit(username, request("Chapter " + suffix + " A", MediaType.MANGA));
+        var rejected = submissions.submit(username, request("Chapter " + suffix + " B", MediaType.MANGA));
+        submissions.review(rejected.id(), ReviewStatus.REJECTED, "Duplicate", rejected.version());
+        submissions.submit(username, request("Chapter " + suffix + " C", MediaType.ANIME));
+        submissions.submit(otherUsername, request("Chapter " + suffix + " D", MediaType.MANGA));
+
+        var firstPage = submissions.mine(username, 0, 1, "CHAPTER " + suffix, MediaType.MANGA, null);
+        assertThat(firstPage.totalItems()).isEqualTo(2);
+        assertThat(firstPage.items()).singleElement().extracting(item -> item.id()).isEqualTo(rejected.id());
+        assertThat(submissions.mine(username, 1, 1, "chapter " + suffix, MediaType.MANGA, null).items())
+                .singleElement().extracting(item -> item.id()).isEqualTo(first.id());
+        assertThat(submissions.mine(username, 0, 10, suffix, MediaType.MANGA, ReviewStatus.PENDING).items())
+                .singleElement().extracting(item -> item.id()).isEqualTo(first.id());
+        assertThat(submissions.mine(username, 0, 10, "Chapter " + suffix + " D", null, null).items()).isEmpty();
+        assertThat(submissions.pending(0, 10, username, MediaType.MANGA).items())
+                .singleElement().extracting(item -> item.id()).isEqualTo(first.id());
+        assertThat(submissions.pending(0, 10, "_%"+suffix, null).items()).isEmpty();
+    }
+
+    private CatalogSubmissionRequest request(String title, MediaType type) {
+        return new CatalogSubmissionRequest(title, type, "Synopsis", null, null, "FINISHED", null, null, null);
+    }
 }

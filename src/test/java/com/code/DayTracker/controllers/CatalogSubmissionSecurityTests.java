@@ -10,6 +10,7 @@ import com.code.DayTracker.config.SecurityConfig;
 import com.code.DayTracker.security.JwtService;
 import com.code.DayTracker.services.CatalogSubmissionService;
 import com.code.DayTracker.models.CatalogSubmission.ReviewStatus;
+import com.code.DayTracker.models.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -47,7 +48,7 @@ class CatalogSubmissionSecurityTests {
         verify(service).submit(eq("reader"), argThat(request -> request.title().equals("A new work")));
         mvc.perform(get("/api/catalog-submissions").with(user("reader").roles("USER")))
                 .andExpect(status().isOk());
-        verify(service).mine("reader", 0, 10);
+        verify(service).mine("reader", 0, 10, null, null, null);
         mvc.perform(get("/api/admin/catalog-submissions").with(user("reader").roles("USER")))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/catalog-submissions/count").with(user("reader").roles("USER")))
@@ -90,5 +91,21 @@ class CatalogSubmissionSecurityTests {
                         .contentType("application/json").content("{\"decision\":\"REJECTED\",\"rejectionReason\":\"" + "a".repeat(1001) + "\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void filterParametersDoNotOverrideAuthenticatedOwner() throws Exception {
+        mvc.perform(get("/api/catalog-submissions").with(user("reader").roles("USER"))
+                        .param("query", "test").param("type", "MANGA").param("status", "REJECTED")
+                        .param("page", "1").param("size", "5").param("username", "other"))
+                .andExpect(status().isOk());
+        verify(service).mine("reader", 1, 5, "test", MediaType.MANGA, ReviewStatus.REJECTED);
+        mvc.perform(get("/api/admin/catalog-submissions").with(user("reader").roles("USER"))
+                        .param("query", "test").param("type", "MANGA"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/catalog-submissions").with(user("admin").roles("ADMIN"))
+                        .param("query", "test").param("type", "MANGA"))
+                .andExpect(status().isOk());
+        verify(service).pending(0, 10, "test", MediaType.MANGA);
     }
 }

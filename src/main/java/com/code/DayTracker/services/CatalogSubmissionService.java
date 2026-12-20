@@ -16,6 +16,7 @@ import java.net.URI;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,6 +76,20 @@ public class CatalogSubmissionService {
     @Transactional(readOnly = true)
     public CatalogSubmissionPage pending(int page, int size) {
         return CatalogSubmissionPage.from(submissions.findByReviewStatusOrderByCreatedAtAscIdAsc(ReviewStatus.PENDING, PageRequest.of(page, size)));
+    }
+
+    @Transactional(readOnly = true)
+    public CatalogSubmissionPage mine(String username, int page, int size, String query, MediaType type, ReviewStatus status) {
+        if ((query == null || query.isBlank()) && type == null && status == null) return mine(username, page, size);
+        return CatalogSubmissionPage.from(submissions.search(username, query, type, status,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))));
+    }
+
+    @Transactional(readOnly = true)
+    public CatalogSubmissionPage pending(int page, int size, String query, MediaType type) {
+        if ((query == null || query.isBlank()) && type == null) return pending(page, size);
+        return CatalogSubmissionPage.from(submissions.search(null, query, type, ReviewStatus.PENDING,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt", "id"))));
     }
 
     @Transactional(readOnly = true)
