@@ -25,7 +25,9 @@ public class ReleaseStreamController {
     public SseEmitter events(Authentication authentication,
                              @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
                              HttpServletResponse response) {
-        SseEmitter emitter = streams.subscribe(authentication.getName(), jwtService.expiration(authorization.substring(7)));
+        boolean administrator = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        SseEmitter emitter = streams.subscribe(authentication.getName(), jwtService.expiration(authorization.substring(7)), administrator);
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store, no-transform");
         response.setHeader("X-Accel-Buffering", "no");
         return emitter;

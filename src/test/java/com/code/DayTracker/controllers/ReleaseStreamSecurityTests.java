@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.code.DayTracker.config.SecurityConfig;
 import com.code.DayTracker.security.JwtService;
 import com.code.DayTracker.services.ReleaseCatalogChanged;
+import com.code.DayTracker.services.CatalogSubmissionsChanged;
 import com.code.DayTracker.services.ReleaseEventStream;
 import java.time.Instant;
 import java.util.List;
@@ -49,5 +50,30 @@ class ReleaseStreamSecurityTests {
         stream.dispatch();
         assertThat(result.getResponse().getContentAsString())
                 .contains("event:ready", "event:release-updated", "data:[17]").doesNotContain("reader");
+    }
+
+    @Test
+    void moderationInvalidationIsSentOnlyToAdministratorStreams() throws Exception {
+        var reader = org.springframework.security.core.userdetails.User.withUsername("reader-two")
+                .password("unused").roles("USER").build();
+        var admin = org.springframework.security.core.userdetails.User.withUsername("admin")
+                .password("unused").roles("ADMIN").build();
+        for (var account : List.of(reader, admin)) {
+            String token = account.getUsername() + "-token";
+            when(jwt.extractUsername(token)).thenReturn(account.getUsername());
+            when(users.loadUserByUsername(account.getUsername())).thenReturn(account);
+            when(jwt.isTokenValid(token, account)).thenReturn(true);
+            when(jwt.expiration(token)).thenReturn(Instant.now().plusSeconds(120));
+        }
+        var readerStream = mvc.perform(get("/api/releases/events")
+                .header("Authorization", "Bearer reader-two-token").accept("text/event-stream"))
+                .andExpect(status().isOk()).andReturn();
+        var adminStream = mvc.perform(get("/api/releases/events")
+                .header("Authorization", "Bearer admin-token").accept("text/event-stream"))
+                .andExpect(status().isOk()).andReturn();
+        stream.submissionsChanged(new CatalogSubmissionsChanged());
+        stream.dispatch();
+        assertThat(readerStream.getResponse().getContentAsString()).doesNotContain("catalog-submissions-updated");
+        assertThat(adminStream.getResponse().getContentAsString()).contains("event:catalog-submissions-updated", "data:changed");
     }
 }

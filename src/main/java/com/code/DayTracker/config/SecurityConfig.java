@@ -47,6 +47,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/refresh", "/api/auth/password-reset/account").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/catalog-submissions", "/api/catalog-submissions/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/catalog/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/contact-messages").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/contact-messages/*/resolve").hasRole("ADMIN")

@@ -62,6 +62,8 @@ La autenticación es stateless. El usuario se obtiene del contexto autenticado y
 | `/api/auth` | Registro, login, renovación y recuperación de contraseña | Público, salvo renovación y solicitud desde Ajustes |
 | `/api/account` | Perfil y eliminación de cuenta | Autenticado |
 | `/api/catalog` | Consulta y detalle del catálogo | Lectura pública |
+| `/api/catalog-submissions` | Enviar una obra y consultar las propias propuestas paginadas | Autenticado |
+| `/api/admin/catalog-submissions` | Cola de moderación, conteo y decisiones | `ADMIN` |
 | `/api/catalog/refresh*` | Actualización del catálogo | `ADMIN` |
 | `/api/releases/events` | Canal SSE de cambios de publicación | Autenticado |
 | `/api/tracks` | Seguimiento de obras y progreso | Autenticado |
@@ -74,6 +76,16 @@ La autenticación es stateless. El usuario se obtiene del contexto autenticado y
 | `/actuator/*` | Métricas y otros endpoints expuestos | `ADMIN` |
 
 Esta tabla resume grupos de endpoints; los contratos concretos viven en los controladores y DTOs. No se publica todavía una especificación OpenAPI.
+
+## Propuestas de contenido
+
+La ruta privada `/catalog/submit` permite a cualquier cuenta enviar títulos de los cuatro formatos con sinopsis, estado de publicación y datos opcionales (año, unidades, portada y fuente HTTPS). El backend genera el propietario a partir de la autenticación. La portada es un enlace a una imagen externa y la API no descarga el recurso. Los enlaces de referencia se muestran en la revisión administrativa.
+
+- `POST /api/catalog-submissions` devuelve 201 y crea una propuesta `PENDING` independiente del catálogo. `GET` en la misma ruta lista exclusivamente las propuestas de la cuenta autenticada con `page` y `size`.
+- `GET /api/admin/catalog-submissions` devuelve la cola pendiente paginada y `GET /api/admin/catalog-submissions/count` devuelve `{"pending":N}`. `PATCH /api/admin/catalog-submissions/{id}/review` acepta `{"decision":"APPROVED"}` o `{"decision":"REJECTED"}`.
+- La aprobación bloquea la propuesta durante la transacción, comprueba duplicados y crea una entrada de catálogo con el nombre de usuario del autor como atribución pública. Una decisión repetida es idempotente y una decisión incompatible devuelve 409. Solo las entradas aprobadas aparecen en el catálogo, seguimiento y recomendaciones.
+- Tras cada propuesta o decisión confirmada, el SSE existente envía `catalog-submissions-updated` a los administradores conectados. El evento carece de datos privados y provoca una reconsulta de la cola y del contador. La reconexión también reconcilia el estado.
+- La migración V13 crea `catalog_submissions`, permite títulos sin ID de AniList y añade la FK de atribución. Las obras manuales no participan en el sincronizador AniList. La eliminación de una cuenta borra sus propuestas y retira su atribución de los títulos publicados, que siguen disponibles en el catálogo. Aplicar V13 sobre una base existente antes de publicar el frontend.
 
 ## Configuración
 

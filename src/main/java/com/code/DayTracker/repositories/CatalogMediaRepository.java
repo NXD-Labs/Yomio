@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -27,10 +28,28 @@ public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long
 
     Optional<CatalogMedia> findFirstByTitleIgnoreCaseOrTitleEnglishIgnoreCase(String title, String titleEnglish);
 
+    @Query("""
+            select count(m) > 0 from CatalogMedia m where m.type = :type and (
+                lower(m.title) = lower(:title) or lower(m.titleEnglish) = lower(:title)
+                or lower(m.titleNative) = lower(:title) or lower(m.titleLocalized) = lower(:title))
+            """)
+    boolean existsMatchingTitle(MediaType type, String title);
+
+    @Override
+    @EntityGraph(attributePaths = "addedBy")
+    Optional<CatalogMedia> findById(Long id);
+
+    @Override
+    @EntityGraph(attributePaths = "addedBy")
+    Page<CatalogMedia> findAll(Specification<CatalogMedia> spec, Pageable pageable);
+
+    @EntityGraph(attributePaths = "addedBy")
     Page<CatalogMedia> findAllByOrderByPopularityDescAverageScoreDesc(Pageable pageable);
 
+    @EntityGraph(attributePaths = "addedBy")
     Page<CatalogMedia> findByTypeOrderByPopularityDescAverageScoreDesc(MediaType type, Pageable pageable);
 
+    @EntityGraph(attributePaths = "addedBy")
     @Query("""
             select m from CatalogMedia m where m.type = :type
             order by coalesce(m.popularity, 0) desc, coalesce(m.averageScore, 0) desc, m.id asc
@@ -40,7 +59,7 @@ public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long
     @Query("""
             select new com.code.DayTracker.dto.ReleaseSnapshot(m.id, m.anilistId, m.type, m.title,
                 m.status, m.latestReleasedUnit, m.nextReleaseAt, m.episodes, m.chapters, m.lastSyncedAt)
-            from CatalogMedia m where m.status in ('RELEASING', 'NOT_YET_RELEASED', 'HIATUS')
+            from CatalogMedia m where m.anilistId is not null and m.status in ('RELEASING', 'NOT_YET_RELEASED', 'HIATUS')
             """)
     List<ReleaseSnapshot> releaseSnapshots();
 

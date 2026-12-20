@@ -7,6 +7,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
@@ -18,8 +23,13 @@ public class CatalogMedia {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
     private Integer anilistId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "added_by_user_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private AppUser addedBy;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -101,6 +111,10 @@ public class CatalogMedia {
     public Integer getAnilistId() {
         return anilistId;
     }
+
+    public AppUser getAddedBy() { return addedBy; }
+
+    public void attributeTo(AppUser user) { this.addedBy = user; }
 
     public MediaType getType() {
         return type;

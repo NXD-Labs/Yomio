@@ -50,5 +50,6 @@ public class AccountService {
         userRepository.delete(user);
         userRepository.flush();
         events.publishEvent(new RecommendationProfileChanged(user.getId()));
+        events.publishEvent(new CatalogSubmissionsChanged());
     }
 }

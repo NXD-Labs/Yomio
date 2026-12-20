@@ -225,6 +225,7 @@ public class CatalogService {
                         attributes.canonicalTitle(), attributes.canonicalTitle());
                 if (match.isEmpty()) continue;
                 CatalogMedia media = match.get();
+                if (media.getAnilistId() == null) continue;
                 List<String> kitsuTitles = attributes.titles() == null
                         ? List.of()
                         : attributes.titles().values().stream().filter(Objects::nonNull).toList();

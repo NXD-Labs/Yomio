@@ -27,7 +27,7 @@ public class CatalogLocalizationService {
 
     public String description(Long id) {
         var media = catalog.findById(id);
-        if (media.type() == MediaType.MANGA || media.type() == MediaType.MANHWA) {
+        if (media.anilistId() != null && (media.type() == MediaType.MANGA || media.type() == MediaType.MANHWA)) {
             synchronized (nativeDescriptions) {
                 if (nativeDescriptions.containsKey(id)) return nativeDescriptions.get(id);
             }
