@@ -39,6 +39,11 @@ public class CatalogSubmission {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
     private Instant reviewedAt;
+    @Column(length = 1000)
+    private String rejectionReason;
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "catalog_media_id")
@@ -51,6 +56,12 @@ public class CatalogSubmission {
                              String referenceUrl, String status, Integer totalUnits, Integer latestReleasedUnit,
                              Integer startYear) {
         this.user = user;
+        updateDetails(title, type, description, coverImage, referenceUrl, status, totalUnits, latestReleasedUnit, startYear);
+    }
+
+    public void updateDetails(String title, MediaType type, String description, String coverImage,
+                              String referenceUrl, String status, Integer totalUnits, Integer latestReleasedUnit,
+                              Integer startYear) {
         this.title = title;
         this.type = type;
         this.description = description;
@@ -62,9 +73,10 @@ public class CatalogSubmission {
         this.startYear = startYear;
     }
 
-    public void review(ReviewStatus decision, CatalogMedia publishedMedia) {
+    public void review(ReviewStatus decision, CatalogMedia publishedMedia, String rejectionReason) {
         this.reviewStatus = decision;
         this.catalogMedia = publishedMedia;
+        this.rejectionReason = rejectionReason;
         this.reviewedAt = Instant.now();
     }
 
@@ -82,5 +94,7 @@ public class CatalogSubmission {
     public ReviewStatus getReviewStatus() { return reviewStatus; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getReviewedAt() { return reviewedAt; }
+    public String getRejectionReason() { return rejectionReason; }
+    public long getVersion() { return version; }
     public CatalogMedia getCatalogMedia() { return catalogMedia; }
 }

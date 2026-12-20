@@ -8,7 +8,8 @@ import java.time.Instant;
 public record CatalogSubmissionResponse(
         Long id, String username, String title, MediaType type, String description, String coverImage,
         String referenceUrl, String status, Integer totalUnits, Integer latestReleasedUnit, Integer startYear,
-        ReviewStatus reviewStatus, Instant createdAt, Instant reviewedAt, Long catalogMediaId
+        ReviewStatus reviewStatus, Instant createdAt, Instant reviewedAt, Long catalogMediaId,
+        String rejectionReason, long version
 ) {
     public static CatalogSubmissionResponse from(CatalogSubmission submission) {
         return new CatalogSubmissionResponse(submission.getId(), submission.getUser().getUsername(),
@@ -16,6 +17,7 @@ public record CatalogSubmissionResponse(
                 submission.getReferenceUrl(), submission.getStatus(), submission.getTotalUnits(),
                 submission.getLatestReleasedUnit(), submission.getStartYear(), submission.getReviewStatus(),
                 submission.getCreatedAt(), submission.getReviewedAt(),
-                submission.getCatalogMedia() == null ? null : submission.getCatalogMedia().getId());
+                submission.getCatalogMedia() == null ? null : submission.getCatalogMedia().getId(),
+                submission.getRejectionReason(), submission.getVersion());
     }
 }

@@ -37,25 +37,32 @@ public class CatalogSubmissionService {
     @Transactional
     public CatalogSubmissionResponse submit(String username, CatalogSubmissionRequest request) {
         var user = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        String title = request.title().strip();
-        String cover = validateUrl(request.coverImage());
-        String reference = validateUrl(request.referenceUrl());
-        Integer total = request.type() == MediaType.MOVIE ? Integer.valueOf(1) : request.totalUnits();
-        Integer latest = "FINISHED".equals(request.status()) ? total : request.latestReleasedUnit();
-        if (total != null && latest != null && latest > total) {
-            throw new IllegalArgumentException("Published units cannot exceed the total");
-        }
-        checkCatalog(title, request.type());
-        if (submissions.existsByTypeAndTitleIgnoreCaseAndReviewStatus(request.type(), title, ReviewStatus.PENDING)) {
+        var details = normalize(request);
+        checkCatalog(details.title(), details.type());
+        if (submissions.existsByTypeAndTitleIgnoreCaseAndReviewStatus(details.type(), details.title(), ReviewStatus.PENDING)) {
             throw new ConflictException("This title is already awaiting review");
         }
-        var submission = new CatalogSubmission(user, title, request.type(), request.description().strip(), cover,
-                reference, request.status(), total, latest, request.startYear());
-        try {
-            submissions.saveAndFlush(submission);
-        } catch (DataIntegrityViolationException exception) {
+        var submission = new CatalogSubmission(user, details.title(), details.type(), details.description(), details.coverImage(),
+                details.referenceUrl(), details.status(), details.totalUnits(), details.latestReleasedUnit(), details.startYear());
+        persistPending(submission);
+        events.publishEvent(new CatalogSubmissionsChanged());
+        return CatalogSubmissionResponse.from(submission);
+    }
+
+    @Transactional
+    public CatalogSubmissionResponse edit(Long id, long version, CatalogSubmissionRequest request) {
+        var submission = findForReview(id);
+        requirePending(submission);
+        requireVersion(submission, version);
+        var details = normalize(request);
+        checkCatalog(details.title(), details.type());
+        if (submissions.existsByTypeAndTitleIgnoreCaseAndReviewStatusAndIdNot(
+                details.type(), details.title(), ReviewStatus.PENDING, id)) {
             throw new ConflictException("This title is already awaiting review");
         }
+        submission.updateDetails(details.title(), details.type(), details.description(), details.coverImage(),
+                details.referenceUrl(), details.status(), details.totalUnits(), details.latestReleasedUnit(), details.startYear());
+        persistPending(submission);
         events.publishEvent(new CatalogSubmissionsChanged());
         return CatalogSubmissionResponse.from(submission);
     }
@@ -76,15 +83,22 @@ public class CatalogSubmissionService {
     }
 
     @Transactional
-    public CatalogSubmissionResponse review(Long id, ReviewStatus decision) {
+    public CatalogSubmissionResponse review(Long id, ReviewStatus decision, String rejectionReason, Long version) {
         if (decision == null || decision == ReviewStatus.PENDING) {
             throw new IllegalArgumentException("A review must approve or reject the submission");
         }
-        var submission = submissions.findForReview(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Catalog submission not found"));
+        String reason = rejectionReason == null || rejectionReason.isBlank() ? null : rejectionReason.strip();
+        if (reason != null && (reason.length() > 1000 || decision != ReviewStatus.REJECTED)) {
+            throw new IllegalArgumentException("A rejection reason is only allowed when rejecting and may contain at most 1000 characters");
+        }
+        var submission = findForReview(id);
         if (submission.getReviewStatus() == decision) return CatalogSubmissionResponse.from(submission);
-        if (submission.getReviewStatus() != ReviewStatus.PENDING) {
-            throw new ConflictException("This submission has already been reviewed");
+        requirePending(submission);
+        if (version != null) {
+            requireVersion(submission, version);
+            if (decision == ReviewStatus.REJECTED && reason == null) {
+                throw new IllegalArgumentException("A rejection reason is required");
+            }
         }
 
         CatalogMedia media = null;
@@ -101,9 +115,48 @@ public class CatalogSubmissionService {
             media = catalog.save(media);
             events.publishEvent(new RecommendationCatalogChanged());
         }
-        submission.review(decision, media);
+        submission.review(decision, media, reason);
+        submissions.flush();
         events.publishEvent(new CatalogSubmissionsChanged());
         return CatalogSubmissionResponse.from(submission);
+    }
+
+    private CatalogSubmission findForReview(Long id) {
+        return submissions.findForReview(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Catalog submission not found"));
+    }
+
+    private void requirePending(CatalogSubmission submission) {
+        if (submission.getReviewStatus() != ReviewStatus.PENDING) {
+            throw new ConflictException("This submission has already been reviewed");
+        }
+    }
+
+    private void requireVersion(CatalogSubmission submission, long version) {
+        if (submission.getVersion() != version) {
+            throw new ConflictException("This submission has changed. Reload it before continuing");
+        }
+    }
+
+    private CatalogSubmissionRequest normalize(CatalogSubmissionRequest request) {
+        String title = request.title().strip();
+        String cover = validateUrl(request.coverImage());
+        String reference = validateUrl(request.referenceUrl());
+        Integer total = request.type() == MediaType.MOVIE ? Integer.valueOf(1) : request.totalUnits();
+        Integer latest = "FINISHED".equals(request.status()) ? total : request.latestReleasedUnit();
+        if (total != null && latest != null && latest > total) {
+            throw new IllegalArgumentException("Published units cannot exceed the total");
+        }
+        return new CatalogSubmissionRequest(title, request.type(), request.description().strip(), cover,
+                reference, request.status(), total, latest, request.startYear());
+    }
+
+    private void persistPending(CatalogSubmission submission) {
+        try {
+            submissions.saveAndFlush(submission);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ConflictException("This title is already awaiting review");
+        }
     }
 
     private void checkCatalog(String title, MediaType type) {

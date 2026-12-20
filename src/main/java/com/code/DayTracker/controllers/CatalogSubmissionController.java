@@ -8,6 +8,8 @@ import com.code.DayTracker.services.CatalogSubmissionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -46,10 +48,17 @@ public class CatalogSubmissionController {
         return Map.of("pending", service.pendingCount());
     }
 
-    @PatchMapping("/api/admin/catalog-submissions/{id}/review")
-    public CatalogSubmissionResponse review(@PathVariable Long id, @Valid @RequestBody ReviewRequest request) {
-        return service.review(id, request.decision());
+    @PutMapping("/api/admin/catalog-submissions/{id}")
+    public CatalogSubmissionResponse edit(@PathVariable Long id, @RequestParam @Min(0) long version,
+                                           @Valid @RequestBody CatalogSubmissionRequest request) {
+        return service.edit(id, version, request);
     }
 
-    public record ReviewRequest(@jakarta.validation.constraints.NotNull ReviewStatus decision) {}
+    @PatchMapping("/api/admin/catalog-submissions/{id}/review")
+    public CatalogSubmissionResponse review(@PathVariable Long id, @Valid @RequestBody ReviewRequest request) {
+        return service.review(id, request.decision(), request.rejectionReason(), request.version());
+    }
+
+    public record ReviewRequest(@NotNull ReviewStatus decision, @Size(max = 1000) String rejectionReason,
+                                @Min(0) Long version) {}
 }

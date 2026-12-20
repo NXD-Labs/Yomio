@@ -24,6 +24,8 @@ public interface CatalogSubmissionRepository extends JpaRepository<CatalogSubmis
 
     boolean existsByTypeAndTitleIgnoreCaseAndReviewStatus(MediaType type, String title, ReviewStatus status);
 
+    boolean existsByTypeAndTitleIgnoreCaseAndReviewStatusAndIdNot(MediaType type, String title, ReviewStatus status, Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select submission from CatalogSubmission submission where submission.id = :id")
     Optional<CatalogSubmission> findForReview(Long id);

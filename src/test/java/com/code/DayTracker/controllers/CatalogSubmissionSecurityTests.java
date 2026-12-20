@@ -55,7 +55,11 @@ class CatalogSubmissionSecurityTests {
         mvc.perform(patch("/api/admin/catalog-submissions/1/review").with(user("reader").roles("USER"))
                         .contentType("application/json").content("{\"decision\":\"APPROVED\"}"))
                 .andExpect(status().isForbidden());
-        verify(service, never()).review(anyLong(), any());
+        mvc.perform(put("/api/admin/catalog-submissions/1?version=0").with(user("reader").roles("USER"))
+                        .contentType("application/json").content(VALID))
+                .andExpect(status().isForbidden());
+        verify(service, never()).review(anyLong(), any(), any(), any());
+        verify(service, never()).edit(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -63,12 +67,28 @@ class CatalogSubmissionSecurityTests {
         mvc.perform(patch("/api/admin/catalog-submissions/1/review").with(user("admin").roles("ADMIN"))
                         .contentType("application/json").content("{\"decision\":\"APPROVED\"}"))
                 .andExpect(status().isOk());
-        verify(service).review(1L, ReviewStatus.APPROVED);
+        verify(service).review(1L, ReviewStatus.APPROVED, null, null);
         mvc.perform(get("/api/admin/catalog-submissions/count").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/catalog-submissions").with(user("reader").roles("USER"))
                         .contentType("application/json").content("{\"title\":\"\"}"))
                 .andExpect(status().isBadRequest());
         verify(service, never()).submit(anyString(), any());
+    }
+
+    @Test
+    void administratorCanEditAndSendRejectionReason() throws Exception {
+        mvc.perform(put("/api/admin/catalog-submissions/1?version=3").with(user("admin").roles("ADMIN"))
+                        .contentType("application/json").content(VALID))
+                .andExpect(status().isOk());
+        verify(service).edit(eq(1L), eq(3L), argThat(request -> request.title().equals("A new work")));
+        mvc.perform(patch("/api/admin/catalog-submissions/1/review").with(user("admin").roles("ADMIN"))
+                        .contentType("application/json").content("{\"decision\":\"REJECTED\",\"rejectionReason\":\"Duplicate\",\"version\":4}"))
+                .andExpect(status().isOk());
+        verify(service).review(1L, ReviewStatus.REJECTED, "Duplicate", 4L);
+        mvc.perform(patch("/api/admin/catalog-submissions/1/review").with(user("admin").roles("ADMIN"))
+                        .contentType("application/json").content("{\"decision\":\"REJECTED\",\"rejectionReason\":\"" + "a".repeat(1001) + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(service);
     }
 }
