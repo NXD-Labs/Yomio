@@ -89,3 +89,15 @@
 .admin-submission-links a { display: inline-flex; gap: 5px; align-items: center; color: var(--color-primary-strong); font-size: .85rem; }
 .admin-submission-actions { flex: 0 0 auto; }
 @media (max-width: 700px) { .admin-submission-card { flex-direction: column; } .admin-submission-actions { width: 100%; } .admin-submission-actions button { flex: 1; } }
+
+.admin-submission-actions { max-width: 290px; justify-content: flex-end; }
+.admin-catalog-dialog { margin: auto; padding: 0; max-width: none; overscroll-behavior: contain; }
+.admin-catalog-dialog::backdrop { background: rgba(20,27,31,.62); }
+.admin-catalog-dialog :is(label, input, select, textarea) { min-width: 0; }
+.admin-catalog-dialog .admin-dialog-header p { overflow-wrap: anywhere; }
+.admin-catalog-dialog .admin-dialog-actions { position: sticky; bottom: 0; padding-block: 8px; background: var(--color-surface-soft); }
+@media (max-width: 700px) { .admin-submission-actions { max-width: none; } }
+
+.admin-catalog-fields { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.admin-catalog-dialog .danger-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; }

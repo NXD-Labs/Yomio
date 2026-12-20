@@ -22,3 +22,6 @@
 .submission-pagination { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 @media (max-width: 920px) { .submission-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 550px) { .submission-form > .primary { justify-self: stretch; } }
+
+.submission-history-item > .submission-rejection-reason { flex: 1 0 100%; padding: 10px 12px; border-radius: 7px; background: var(--color-danger-soft); color: var(--color-danger); font-size: .82rem; }
+.submission-rejection-reason p { margin-top: 5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

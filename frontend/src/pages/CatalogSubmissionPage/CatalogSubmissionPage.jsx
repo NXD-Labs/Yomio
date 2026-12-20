@@ -6,15 +6,8 @@ import { useAuth } from "../../context/AuthContext";
 import { Notice } from "../../components/Notice/Notice";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
 import { apiRequest } from "../../services/api";
+import { CatalogSubmissionFields, TYPES, emptyForm, submissionPayload } from "../../components/CatalogSubmissionFields/CatalogSubmissionFields";
 import "./CatalogSubmissionPage.css";
-
-const TYPES = ["ANIME", "MOVIE", "MANGA", "MANHWA"];
-const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
-const emptyForm = type => ({
-  title: "", type, description: "", coverImage: "", referenceUrl: "", status: "FINISHED",
-  totalUnits: "", latestReleasedUnit: "", startYear: ""
-});
-const numberOrNull = value => value === "" ? null : Number(value);
 
 export function CatalogSubmissionPage() {
   const { t } = useTranslation();
@@ -30,8 +23,6 @@ export function CatalogSubmissionPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const movie = form.type === "MOVIE";
-  const video = movie || form.type === "ANIME";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,14 +49,7 @@ export function CatalogSubmissionPage() {
     try {
       await apiRequest("/api/catalog-submissions", {
         method: "POST",
-        body: JSON.stringify({
-          ...form,
-          title: form.title.trim(),
-          description: form.description.trim(),
-          totalUnits: movie ? null : numberOrNull(form.totalUnits),
-          latestReleasedUnit: movie || form.status === "FINISHED" ? null : numberOrNull(form.latestReleasedUnit),
-          startYear: numberOrNull(form.startYear)
-        })
+        body: JSON.stringify(submissionPayload(form))
       }, token);
       setMessage(t("submissions.sent"));
       setForm(emptyForm(form.type));
@@ -87,25 +71,7 @@ export function CatalogSubmissionPage() {
       <section className="panel">
         <h2>{t("submissions.formTitle")}</h2>
         <form className="stack submission-form" onSubmit={submit}>
-          <div className="grid-2">
-            <label>{t("modal.title")}<input required maxLength={180} value={form.title} onChange={event => field("title", event.target.value)} /></label>
-            <label>{t("modal.type")}<select value={form.type} onChange={event => field("type", event.target.value)}>
-              {TYPES.map(type => <option key={type} value={type}>{t(`common.${type.toLowerCase()}`)}</option>)}
-            </select></label>
-          </div>
-          <label>{t("submissions.synopsis")}<textarea required rows={5} maxLength={4000} value={form.description} onChange={event => field("description", event.target.value)} /></label>
-          <div className="grid-2">
-            <label>{t("catalog.filterStatus")}<select value={form.status} onChange={event => field("status", event.target.value)}>
-              {STATUSES.map(status => <option key={status} value={status}>{t(`catalog.statuses.${status}`)}</option>)}
-            </select></label>
-            <label>{t("submissions.year")}<input type="number" min={1800} max={2100} value={form.startYear} onChange={event => field("startYear", event.target.value)} /></label>
-          </div>
-          {!movie && <div className="grid-2">
-            <label>{t(video ? "modal.totalEpisodes" : "modal.totalChapters")}<input type="number" min={1} max={9999999} value={form.totalUnits} onChange={event => field("totalUnits", event.target.value)} /></label>
-            {form.status !== "FINISHED" && <label>{t(video ? "submissions.latestEpisode" : "submissions.latestChapter")}<input type="number" min={0} max={form.totalUnits || 9999999} value={form.latestReleasedUnit} onChange={event => field("latestReleasedUnit", event.target.value)} /></label>}
-          </div>}
-          <label>{t("submissions.cover")}<input type="url" pattern="https://.+" maxLength={500} placeholder="https://" value={form.coverImage} onChange={event => field("coverImage", event.target.value)} /></label>
-          <label>{t("submissions.reference")}<input type="url" pattern="https://.+" maxLength={1000} placeholder="https://" value={form.referenceUrl} onChange={event => field("referenceUrl", event.target.value)} /></label>
+          <CatalogSubmissionFields form={form} field={field} />
           <p className="submission-credit-hint">{t("submissions.creditHint", { username: user?.username })}</p>
           {error && <p role="alert" className="submission-error">{error}</p>}
           {message && <p role="status" className="submission-success"><CheckCircle2 size={18}/>{message}</p>}
@@ -120,6 +86,10 @@ export function CatalogSubmissionPage() {
           <div className="submission-list">{history.items.map(item => <article key={item.id} className="submission-history-item">
             <div><strong>{item.title}</strong><small>{t(`common.${item.type.toLowerCase()}`)}</small></div>
             <span className={`submission-status submission-status-${item.reviewStatus.toLowerCase()}`}>{t(`submissions.states.${item.reviewStatus}`)}</span>
+            {item.reviewStatus === "REJECTED" && <div className="submission-rejection-reason">
+              <strong>{t("submissions.rejectionReason")}</strong>
+              <p>{item.rejectionReason || t("submissions.noRejectionReason")}</p>
+            </div>}
             {item.catalogMediaId && <Link to={`/catalog/${item.type.toLowerCase()}/${item.catalogMediaId}`}>{t("catalog.viewDetails")}</Link>}
           </article>)}</div>}
         {history.totalPages > 1 && <div className="submission-pagination">
