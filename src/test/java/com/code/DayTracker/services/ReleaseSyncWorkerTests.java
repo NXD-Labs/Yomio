@@ -8,6 +8,8 @@ import com.code.DayTracker.dto.ReleaseSnapshot;
 import com.code.DayTracker.integrations.anilist.AniListClient;
 import com.code.DayTracker.integrations.anilist.AniListMedia;
 import com.code.DayTracker.integrations.mangadex.MangaDexClient;
+import com.code.DayTracker.integrations.publishers.KMangaChapterClient;
+import com.code.DayTracker.integrations.publishers.LectorXdChapterClient;
 import com.code.DayTracker.integrations.mangadex.MangaDexTitle;
 import com.code.DayTracker.models.MediaType;
 import java.time.Instant;
@@ -21,14 +23,19 @@ class ReleaseSyncWorkerTests {
     private final ReleaseSyncStore store = mock(ReleaseSyncStore.class);
     private final AniListClient aniList = mock(AniListClient.class);
     private final MangaDexClient mangaDex = mock(MangaDexClient.class);
+    private final KMangaChapterClient kManga = mock(KMangaChapterClient.class);
+    private final LectorXdChapterClient lectorXd = mock(LectorXdChapterClient.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ReleaseSyncWorker worker = new ReleaseSyncWorker(store, aniList,
-            mangaDex, events, true, 6, 20, false);
+            mangaDex, events, mock(PublisherChapterScheduleService.class), kManga,
+            lectorXd, true, 6, 20, false);
     private ReleaseSnapshot title;
     private Instant nextRelease;
 
     @BeforeEach
     void setup() {
+        when(kManga.latestChapter(any(), anyString(), any())).thenReturn(null);
+        when(lectorXd.latestChapter(any(), anyString(), any(), any())).thenReturn(null);
         nextRelease = Instant.now().plusSeconds(86400).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         title = new ReleaseSnapshot(17L, 123, MediaType.ANIME, "Example", "RELEASING", 5,
                 nextRelease, 12, null, Instant.now());

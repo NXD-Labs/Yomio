@@ -4,6 +4,8 @@ import com.code.DayTracker.dto.ReleaseSnapshot;
 import com.code.DayTracker.integrations.anilist.AniListClient;
 import com.code.DayTracker.integrations.anilist.AniListMedia;
 import com.code.DayTracker.integrations.mangadex.MangaDexClient;
+import com.code.DayTracker.integrations.publishers.KMangaChapterClient;
+import com.code.DayTracker.integrations.publishers.LectorXdChapterClient;
 import com.code.DayTracker.models.MediaType;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +33,9 @@ public class ReleaseSyncWorker {
     private final ReleaseSyncStore store;
     private final AniListClient aniList;
     private final MangaDexClient mangaDex;
+    private final PublisherChapterScheduleService publishers;
+    private final KMangaChapterClient kManga;
+    private final LectorXdChapterClient lectorXd;
     private final ApplicationEventPublisher events;
     private final boolean enabled;
     private final Duration discoveryInterval;
@@ -45,7 +50,8 @@ public class ReleaseSyncWorker {
     private Instant nextForcedDiscovery = Instant.MIN;
 
     public ReleaseSyncWorker(ReleaseSyncStore store, AniListClient aniList, MangaDexClient mangaDex,
-                             ApplicationEventPublisher events,
+                             ApplicationEventPublisher events, PublisherChapterScheduleService publishers,
+                             KMangaChapterClient kManga, LectorXdChapterClient lectorXd,
                              @Value("${app.release-sync.enabled:true}") boolean enabled,
                              @Value("${app.release-sync.discovery-hours:6}") long discoveryHours,
                              @Value("${app.release-sync.batch-size:20}") int batchSize,
@@ -54,6 +60,9 @@ public class ReleaseSyncWorker {
         this.aniList = aniList;
         this.mangaDex = mangaDex;
         this.events = events;
+        this.publishers = publishers;
+        this.kManga = kManga;
+        this.lectorXd = lectorXd;
         this.enabled = enabled;
         this.discoveryInterval = Duration.ofHours(Math.max(1, discoveryHours));
         this.batchSize = Math.max(1, Math.min(50, batchSize));
@@ -119,7 +128,6 @@ public class ReleaseSyncWorker {
     private void processDue(Instant now) {
         List<Pending> due = pending.values().stream()
                 .filter(item -> !item.dueAt().isAfter(now))
-                .filter(item -> !isManga(item.snapshot()) || !now.isBefore(mangaRetryAt))
                 .sorted(Comparator.comparing((Pending item) -> !nearRelease(item.snapshot(), now))
                         .thenComparing(Pending::dueAt).thenComparing(item -> item.snapshot().id()))
                 .limit(batchSize).toList();
@@ -134,17 +142,26 @@ public class ReleaseSyncWorker {
             LOG.warn("Release provider batch unavailable ({})", exception.getClass().getSimpleName());
             return;
         }
+        Map<Integer, AniListClient.PublicationTitle> publicationTitles = new HashMap<>();
+        List<Integer> mangaIds = due.stream().map(Pending::snapshot).filter(this::isManga)
+                .map(ReleaseSnapshot::anilistId).toList();
+        if (!mangaIds.isEmpty()) {
+            try {
+                for (var title : aniList.publicationTitles(mangaIds)) publicationTitles.put(title.id(), title);
+            } catch (RuntimeException exception) {
+                LOG.debug("Publication links unavailable ({})", exception.getClass().getSimpleName());
+            }
+        }
         List<ReleaseSyncStore.Change> changes = new ArrayList<>();
         for (Pending item : due) {
             ReleaseSnapshot snapshot = item.snapshot();
-            if (isManga(snapshot) && now.isBefore(mangaRetryAt)) continue;
             AniListMedia response = responses.get(snapshot.anilistId());
             try {
                 if (response == null || response.status() == null) {
                     retry(snapshot, Duration.ofHours(3));
                     continue;
                 }
-                ReleaseSnapshot current = resolve(snapshot, response);
+                ReleaseSnapshot current = resolve(snapshot, response, publicationTitles.get(snapshot.anilistId()));
                 if (snapshot.equals(current)) reschedule(current);
                 else changes.add(new ReleaseSyncStore.Change(snapshot, current));
             } catch (HttpClientErrorException.TooManyRequests exception) {
@@ -171,7 +188,7 @@ public class ReleaseSyncWorker {
         }
     }
 
-    private ReleaseSnapshot resolve(ReleaseSnapshot old, AniListMedia media) {
+    private ReleaseSnapshot resolve(ReleaseSnapshot old, AniListMedia media, AniListClient.PublicationTitle publicationTitle) {
         String status = media.status();
         if (!ACTIVE.contains(status) && !TERMINAL.contains(status)) return old;
         boolean anime = old.type() == MediaType.ANIME || old.type() == MediaType.MOVIE;
@@ -195,7 +212,34 @@ public class ReleaseSyncWorker {
             }
             if (airing.airingAt() != null) nextRelease = Instant.ofEpochSecond(airing.airingAt());
         } else if (!anime && "RELEASING".equals(status)) {
-            unit = greater(unit, latestMangaChapter(old));
+            Integer published = null;
+            if (publicationTitle != null) {
+                try {
+                    published = publishers.latestWebtoonEpisode(publicationTitle, Instant.now());
+                } catch (RuntimeException exception) {
+                    LOG.debug("WEBTOON release metadata unavailable ({})", exception.getClass().getSimpleName());
+                }
+            }
+            if (published == null && old.type() == MediaType.MANGA) {
+                try {
+                    published = kManga.latestChapter(publicationTitle, old.title(), Instant.now());
+                    if (published != null && !Objects.equals(unit, greater(unit, published)))
+                        LOG.info("K MANGA confirmed catalog id {} chapter {}", old.id(), published);
+                } catch (RuntimeException exception) {
+                    LOG.debug("K MANGA metadata unavailable ({})", exception.getClass().getSimpleName());
+                }
+            }
+            if (published == null) {
+                try {
+                    published = lectorXd.latestChapter(publicationTitle, old.title(), old.type(), Instant.now());
+                    if (published != null && !Objects.equals(unit, greater(unit, published)))
+                        LOG.info("LectorXD confirmed catalog id {} chapter {}", old.id(), published);
+                } catch (RuntimeException exception) {
+                    LOG.debug("LectorXD metadata unavailable ({})", exception.getClass().getSimpleName());
+                }
+                if (published == null && !Instant.now().isBefore(mangaRetryAt)) published = latestMangaChapter(old);
+            }
+            unit = greater(unit, published);
             nextRelease = null;
         }
         return new ReleaseSnapshot(old.id(), old.anilistId(), old.type(), old.title(), status,

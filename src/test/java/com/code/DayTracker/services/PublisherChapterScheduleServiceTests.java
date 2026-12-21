@@ -20,6 +20,25 @@ import org.junit.jupiter.api.Test;
 
 class PublisherChapterScheduleServiceTests {
     @Test
+    void latestWebtoonEpisodeExcludesFutureAndOtherEditions() {
+        WebtoonChapterClient webtoon = mock(WebtoonChapterClient.class);
+        var schedule = new PublisherChapterScheduleService(mock(AniListClient.class), mock(MangaUpdatesChapterClient.class),
+                mock(MangaPlusChapterClient.class), webtoon, mock(NaverChapterClient.class));
+        String link = "https://www.webtoons.com/en/fantasy/example/list?title_no=123";
+        Instant now = Instant.parse("2026-12-21T12:00:00Z");
+        var title = new PublicationTitle(1, null, List.of(), null, List.of(
+                new PublicationLink("https://www.webtoons.com/es/fantasy/example/list?title_no=456", "WEBTOON", "STREAMING"),
+                new PublicationLink(link, "WEBTOON", "STREAMING")));
+        when(webtoon.releases(link)).thenReturn(List.of(
+                new PublisherChapter("100", now.minusSeconds(1), link, "WEBTOON", false),
+                new PublisherChapter("101", now.plusSeconds(1), link, "WEBTOON", false),
+                new PublisherChapter(null, now, link, "WEBTOON", false)));
+        assertThat(schedule.latestWebtoonEpisode(title, now)).isEqualTo(100);
+        verify(webtoon).releases(link);
+        verifyNoMoreInteractions(webtoon);
+    }
+
+    @Test
     void publisherRecordsAppearAutomaticallyAndAreCachedWithAttribution() {
         AniListClient aniList = mock(AniListClient.class);
         MangaUpdatesChapterClient mangaUpdates = mock(MangaUpdatesChapterClient.class);

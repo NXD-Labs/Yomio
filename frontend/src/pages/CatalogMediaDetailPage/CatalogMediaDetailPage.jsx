@@ -306,6 +306,12 @@ function ChapterReleaseEditor({ mediaId, token }) {
   return <section className="panel stack">
     <h2>{t("calendar.manageChapters")}</h2>
     <p>{t("calendar.manageChaptersHint")}</p>
+    <div className="chapter-source-links" aria-label={t("calendar.reviewSources")}>
+      <span>{t("calendar.reviewSources")}</span>
+      {[["K MANGA", "https://kmanga.kodansha.com/"], ["WEBTOON", "https://www.webtoons.com/"],
+        ["KanX", "https://kanx.app/"], ["LectorXD", "https://lectorxd.com/"]].map(([name, url]) =>
+        <a key={name} className="ghost" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
+    </div>
     {confirmed.length > 0 && <ListFilters label={t("filters.releases")} queryLabel={t("filters.searchRelease")}
       query={releaseQuery} onQueryChange={setReleaseQuery} onClear={()=>setReleaseQuery("")} />}
     {confirmed.length > 0 && visibleReleases.length === 0 && <p className="muted">{t("filters.noResults")}</p>}

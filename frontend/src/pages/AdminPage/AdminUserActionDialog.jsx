@@ -32,7 +32,6 @@ function ProgressGroup({ icon: Icon, label, unitLabel, group }) {
 export function AdminUserActionDialog({ action, token, onClose, onRoleUpdated }) {
   const { t } = useTranslation();
   const dialogRef = useRef(null);
-  const returnFocusRef = useRef(null);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -42,46 +41,29 @@ export function AdminUserActionDialog({ action, token, onClose, onRoleUpdated })
 
   useEffect(() => {
     if (!action) return undefined;
-    let stale = false;
-    returnFocusRef.current = document.activeElement;
+    const controller = new AbortController();
+    const trigger = document.activeElement;
+    const dialog = dialogRef.current;
+    dialog.showModal();
     setSummary(null);
+    setLoading(false);
     setError("");
     setRole(action.user.role);
     setConfirming(false);
     setSaving(false);
-    const focusFrame = window.requestAnimationFrame(() => dialogRef.current?.querySelector("button")?.focus());
     if (action.mode === "progress") {
       setLoading(true);
-      apiRequest(`/api/admin/users/${action.user.id}/progress`, {}, token)
-        .then((data) => { if (!stale) setSummary(data); })
-        .catch((requestError) => { if (!stale) setError(requestError.message); })
-        .finally(() => { if (!stale) setLoading(false); });
+      apiRequest(`/api/admin/users/${action.user.id}/progress`, { signal: controller.signal }, token)
+        .then((data) => { if (!controller.signal.aborted) setSummary(data); })
+        .catch((requestError) => { if (!controller.signal.aborted) setError(requestError.message); })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }
     return () => {
-      stale = true;
-      window.cancelAnimationFrame(focusFrame);
-      returnFocusRef.current?.focus?.();
+      controller.abort();
+      dialog.close();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [action, token]);
-
-  useEffect(() => {
-    if (!action) return undefined;
-    function handleKeyboard(event) {
-      if (event.key === "Escape" && !saving) {
-        if (confirming) setConfirming(false);
-        else onClose();
-      } else if (event.key === "Tab" && dialogRef.current) {
-        const focusable = [...dialogRef.current.querySelectorAll("button:not(:disabled), select:not(:disabled)")];
-        if (!focusable.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    }
-    document.addEventListener("keydown", handleKeyboard);
-    return () => document.removeEventListener("keydown", handleKeyboard);
-  }, [action, confirming, onClose, saving]);
 
   if (!action) return null;
   const isProgress = action.mode === "progress";
@@ -110,10 +92,17 @@ export function AdminUserActionDialog({ action, token, onClose, onRoleUpdated })
   }
 
   return (
-    <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !saving && !confirming) onClose();
-    }}>
-      <section ref={dialogRef} className="admin-user-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-user-dialog-title">
+    <dialog ref={dialogRef} className="admin-user-dialog admin-catalog-dialog" aria-labelledby="admin-user-dialog-title"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !saving && !confirming) onClose();
+      }}
+      onCancel={event => {
+        event.preventDefault();
+        if (!saving) {
+          if (confirming) setConfirming(false);
+          else onClose();
+        }
+      }}>
         <header className="admin-dialog-header">
           <div><span className="eyebrow">{t(isProgress ? "admin.progressEyebrow" : "admin.permissionsEyebrow")}</span><h2 id="admin-user-dialog-title">{t(isProgress ? "admin.progressTitle" : "admin.editRoleTitle", { username: action.user.username })}</h2><p>{action.user.username}</p></div>
           <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label={t("common.close")}><X size={19} aria-hidden="true" /></button>
@@ -146,7 +135,6 @@ export function AdminUserActionDialog({ action, token, onClose, onRoleUpdated })
             <div className="admin-dialog-actions"><button type="button" className="ghost" onClick={() => confirming ? setConfirming(false) : onClose()} disabled={saving}>{t("common.cancel")}</button><button type="submit" className="primary" disabled={!roleChanged || saving}>{saving ? t("admin.savingRole") : t(confirming ? "admin.confirmRole" : "admin.reviewRole")}</button></div>
           </form>
         )}
-      </section>
-    </div>
+    </dialog>
   );
 }

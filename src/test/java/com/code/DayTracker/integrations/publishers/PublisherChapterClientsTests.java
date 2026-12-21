@@ -16,6 +16,54 @@ import org.springframework.web.client.RestClient;
 
 class PublisherChapterClientsTests {
     @Test
+    void kMangaUsesPublishedChapterNameAndRejectsFuturePublication() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://kmanga.kodansha.com/series")).andRespond(withSuccess("""
+                <a class="c-series-item" href="/title/100/episode/10"><h3 class="c-series-item__ttl">Example Manga</h3></a>
+                """, MediaType.TEXT_HTML));
+        server.expect(requestTo("https://kmanga.kodansha.com/title/100/episode/10")).andRespond(withSuccess("""
+                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"title_name":3,"episode_id_list":4},100,"Example Manga",[5,6],10,20]</script>
+                """, MediaType.TEXT_HTML));
+        server.expect(requestTo("https://kmanga.kodansha.com/title/100/episode/20")).andRespond(withSuccess("""
+                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,20,"Chapter 8 finale","2026-12-25 10:00:00"]</script>
+                """, MediaType.TEXT_HTML));
+        server.expect(requestTo("https://kmanga.kodansha.com/title/100/episode/10")).andRespond(withSuccess("""
+                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,10,"Chapter 7 previous","2026-12-15 10:00:00"]</script>
+                """, MediaType.TEXT_HTML));
+        var client = new KMangaChapterClient(builder, new tools.jackson.databind.ObjectMapper());
+        Instant now = Instant.parse("2026-12-21T12:00:00Z");
+        assertThat(client.latestChapter(null, "Example Manga", now)).isEqualTo(7);
+        assertThat(client.latestChapter(null, "Different Title", now)).isNull();
+        server.verify();
+    }
+
+    @Test
+    void lectorXdRequiresMatchingTitleAndFormatAndRejectsAmbiguousSeries() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://lectorxd.com/")).andRespond(withSuccess("""
+                <div data-preference-card data-preference-type="manhwa">
+                    <a href="/manga/example/leer/12.5" title="Example Capítulo 12.5">Capítulo 12.5</a>
+                </div>
+                <div data-preference-card data-preference-type="manga">
+                    <a href="/manga/example-manga/leer/90" title="Example Capítulo 90">Capítulo 90</a>
+                </div>
+                <div data-preference-card data-preference-type="manhwa">
+                    <a href="/manga/ambiguous-a/leer/29" title="Ambiguous Capítulo 29">Capítulo 29</a>
+                    <a href="/manga/ambiguous-b/leer/45" title="Ambiguous Capítulo 45">Capítulo 45</a>
+                </div>
+                """, MediaType.TEXT_HTML));
+        var client = new LectorXdChapterClient(builder);
+        Instant now = Instant.parse("2026-12-21T12:00:00Z");
+        assertThat(client.latestChapter(null, "Example", com.code.DayTracker.models.MediaType.MANHWA, now)).isEqualTo(12);
+        assertThat(client.latestChapter(null, "Example", com.code.DayTracker.models.MediaType.MANGA, now)).isEqualTo(90);
+        assertThat(client.latestChapter(null, "Ambiguous", com.code.DayTracker.models.MediaType.MANHWA, now)).isNull();
+        assertThat(client.latestChapter(null, "Example", com.code.DayTracker.models.MediaType.ANIME, now)).isNull();
+        server.verify();
+    }
+
+    @Test
     void mangaUpdatesUsesExactIdentityAndPublisherRecordsOnly() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

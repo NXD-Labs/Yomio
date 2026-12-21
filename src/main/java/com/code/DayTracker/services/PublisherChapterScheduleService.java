@@ -84,6 +84,18 @@ public class PublisherChapterScheduleService {
         return result;
     }
 
+    /** Published episodes from the explicitly linked English edition, never future previews. */
+    public Integer latestWebtoonEpisode(PublicationTitle title, Instant now) {
+        if (title.externalLinks() == null) return null;
+        return title.externalLinks().stream()
+                .filter(link -> "STREAMING".equals(link.type()) && link.url() != null && validWebtoon(link.url()))
+                .findFirst().map(link -> webtoon.releases(link.url()).stream()
+                        .filter(chapter -> !chapter.releaseAt().isAfter(now) && chapter.unit() != null
+                                && chapter.unit().matches("[0-9]{1,9}"))
+                        .map(chapter -> Integer.valueOf(chapter.unit()))
+                        .max(Integer::compareTo).orElse(null)).orElse(null);
+    }
+
     private List<PublisherChapter> lookup(PublicationTitle title, LocalDate first, LocalDate last) {
         Map<String, PublisherChapter> releases = new LinkedHashMap<>();
         List<String> links = title.externalLinks() == null ? List.of() : title.externalLinks().stream()

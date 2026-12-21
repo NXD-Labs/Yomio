@@ -81,7 +81,7 @@ body {
 }
 
 html {
-  overflow-x: clip;
+  overflow: hidden;
 }
 
 html,
@@ -348,7 +348,8 @@ textarea {
   height: 100dvh;
   overflow: hidden;
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   color: var(--color-ink);
   background: var(--color-canvas);
   transition: grid-template-columns 180ms ease;
@@ -585,6 +586,7 @@ textarea {
 
 .app-content {
   min-width: 0;
+  min-height: 0;
   height: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;

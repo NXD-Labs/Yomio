@@ -37,6 +37,7 @@ export function AdminPage() {
   const [userAction, setUserAction] = useState(null);
   const [resolvingId, setResolvingId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
   const searchRef = useRef(null);
   const locale = i18n.resolvedLanguage?.startsWith("en") ? "en-US" : "es-ES";
 
@@ -84,6 +85,20 @@ export function AdminPage() {
       .finally(() => { if (!stale) setUsersLoading(false); });
     return () => { stale = true; };
   }, [committedQuery, refreshKey, requestedPage, token]);
+
+  async function syncCatalogProgress() {
+    setSyncingCatalog(true);
+    setMutationStatus("");
+    setMutationError("");
+    try {
+      await apiRequest("/api/catalog/refresh-release-progress", { method: "POST" }, token);
+      setMutationStatus(t("admin.catalogSyncQueued"));
+    } catch (requestError) {
+      setMutationError(requestError.message);
+    } finally {
+      setSyncingCatalog(false);
+    }
+  }
 
   function updateUserSearch(nextQuery, nextPage) {
     setCommittedQuery(nextQuery);
@@ -137,7 +152,10 @@ export function AdminPage() {
     <div className="page-stack admin-page">
       <section className="panel admin-command-bar">
         <div><span className="eyebrow">{t("admin.eyebrow")}</span><h2>{t("admin.commandTitle")}</h2><p>{t("admin.commandDescription")}</p></div>
+        <div className="admin-command-actions">
         <button type="button" className="ghost" onClick={() => setRefreshKey((value) => value + 1)} disabled={dashboardLoading || usersLoading || messagesLoading}><RefreshCw size={17} aria-hidden="true" /> {t("admin.refresh")}</button>
+          <button type="button" className="primary" disabled={syncingCatalog} onClick={syncCatalogProgress}><RefreshCw size={17} aria-hidden="true" /> {t("admin.syncCatalog")}</button>
+        </div>
       </section>
 
       <Notice message={mutationStatus || mutationError || usersError || dashboardError || messagesError} onClose={() => { setMutationStatus(""); setMutationError(""); setUsersError(""); setDashboardError(""); setMessagesError(""); }} />

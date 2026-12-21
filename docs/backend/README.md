@@ -125,7 +125,7 @@ En despliegues con Neon, HikariCP permite cero conexiones inactivas, las libera 
 
 ```mermaid
 flowchart LR
-    W[ReleaseSyncWorker] --> P[AniList / MangaDex]
+    W[ReleaseSyncWorker] --> P[AniList / WEBTOON / K MANGA / LectorXD / MangaDex]
     W --> S[ReleaseSyncStore]
     S --> DB[(PostgreSQL)]
     W --> E[ReleaseCatalogChanged]
@@ -135,7 +135,7 @@ flowchart LR
     DBAPI --> DB
 ```
 
-El worker carga una proyección de títulos en publicación, anunciados y en pausa cada seis horas. Conserva los próximos vencimientos en memoria, revisa hasta veinte títulos por turno y prioriza estrenos cercanos. Agrupa identificadores en AniList y confirma capítulos disponibles consultando el feed de MangaDex cuando existe una identidad coincidente. Las obras terminadas o canceladas salen de la planificación. Las fechas futuras de manga y manhwa requieren una fuente editorial confirmada. La disponibilidad que ofrece MangaDex depende de su cobertura.
+El worker carga una proyección de títulos en publicación, anunciados y en pausa cada seis horas. Conserva los próximos vencimientos en memoria, revisa hasta veinte títulos por turno y prioriza estrenos cercanos. Agrupa identificadores en AniList y confirma episodios publicados de WEBTOON inglés cuando AniList enlaza explícitamente esa edición. Para manga consulta el índice público de K MANGA (caché de seis horas), verifica el título y el identificador de serie y obtiene el número y la fecha de los últimos episodios de sus metadatos HTML. LectorXD aporta capítulos del listado público reciente (caché de una hora), mediante título/alias exacto, formato y enlace único; no consulta lectores, imágenes ni API privada. MangaDex sigue como respaldo cuando las fuentes anteriores no confirman un capítulo. Los avances son monotónicos para obras en publicación y el worker conserva sus escrituras condicionales y eventos tras el commit. KanX carece de un feed oficial de metadatos verificado, por lo que queda fuera de la automatización hasta disponer de acceso autorizado. Las obras terminadas o canceladas salen de la planificación. Las fechas futuras de manga y manhwa requieren una fuente editorial confirmada. La disponibilidad que ofrece MangaDex depende de su cobertura.
 
 | Situación | Intervalo previsto |
 | --- | --- |
