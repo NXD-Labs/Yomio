@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class KMangaChapterClient {
     private static final Pattern DETAIL_PATH = Pattern.compile("/title/([0-9]+)/episode/([0-9]+)");
-    private static final Pattern CHAPTER = Pattern.compile("(?i)^Chapter\\s+([0-9]{1,7})(?:\\.[0-9]{1,3})?(?:\\s.*)?$");
+    private static final Pattern CHAPTER = Pattern.compile("(?i)^Chapter\\s*([0-9]{1,7})(?:\\.[0-9]{1,3})?(?:\\s*\\([0-9]{1,3}\\))?(?:\\s.*)?$");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
     private final RestClient client;
     private final ObjectMapper objectMapper;

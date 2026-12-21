@@ -26,16 +26,30 @@ class PublisherChapterClientsTests {
                 <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"title_name":3,"episode_id_list":4},100,"Example Manga",[5,6],10,20]</script>
                 """, MediaType.TEXT_HTML));
         server.expect(requestTo("https://kmanga.kodansha.com/title/100/episode/20")).andRespond(withSuccess("""
-                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,20,"Chapter 8 finale","2026-12-25 10:00:00"]</script>
+                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,20,"CHAPTER8 finale","2026-12-25 10:00:00"]</script>
                 """, MediaType.TEXT_HTML));
         server.expect(requestTo("https://kmanga.kodansha.com/title/100/episode/10")).andRespond(withSuccess("""
-                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,10,"Chapter 7 previous","2026-12-15 10:00:00"]</script>
+                <script id="__NUXT_DATA__" type="application/json">[{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,10,"Chapter 7(2) previous","2026-12-15 10:00:00"]</script>
                 """, MediaType.TEXT_HTML));
         var client = new KMangaChapterClient(builder, new tools.jackson.databind.ObjectMapper());
         Instant now = Instant.parse("2026-12-21T12:00:00Z");
         assertThat(client.latestChapter(null, "Example Manga", now)).isEqualTo(7);
         assertThat(client.latestChapter(null, "Different Title", now)).isNull();
         server.verify();
+    }
+
+    @Test
+    void kMangaAcceptsNumberWithoutSpaceAndRejectsExtras() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        Instant now = Instant.parse("2026-12-21T12:00:00Z");
+        var chapter = mapper.readTree("""
+                [{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,20,"CHAPTER148 To the Promised Land","2026-11-25 10:00:00"]
+                """);
+        var extra = mapper.readTree("""
+                [{}, {"title_id":2,"episode_id":3,"episode_name":4,"start_time":5},100,20,"Extra(1) Part One","2026-12-06 10:00:00"]
+                """);
+        assertThat(KMangaChapterClient.publishedChapter(chapter, 100, 20, now)).isEqualTo(148);
+        assertThat(KMangaChapterClient.publishedChapter(extra, 100, 20, now)).isNull();
     }
 
     @Test
