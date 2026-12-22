@@ -50,11 +50,11 @@ export function HomePage({ openAccountSettings }) {
           </button>
         </div>
         {recommendationsLoading
-          ? <LoadingSkeleton variant="list" count={4} label={t("recommendations.calculating")} />
+          ? <LoadingSkeleton variant="media-grid" count={4} label={t("recommendations.calculating")} />
           : pending || error
             ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
             : recommendations.length > 0
-              ? <RecommendationCarousel recommendations={recommendations} onSelect={useRecommendation} itemsPerPage={4} autoPlay={false} fillLastPage />
+              ? <RecommendationCarousel recommendations={recommendations} onSelect={useRecommendation} itemsPerPage={4} fillLastPage />
               : <div className="empty compact"><p>{t("recommendations.empty")}</p></div>}
       </div>
 

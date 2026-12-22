@@ -44,46 +44,33 @@
 .home-tracking-list .track-main h3 { font-size: 1.2rem; line-height: 1.3; }
 .home-tracking-list .track-actions { flex: 1 0 100%; justify-content: flex-end; }
 .home-tracking-link { display: flex; justify-content: center; margin-top: 14px; text-decoration: none; }
-.home-recommendations-panel .home-carousel-viewport { display: grid; min-height: 0; }
+.home-recommendations-panel .home-carousel-viewport { display: grid; min-height: 0; padding: 3px; }
 .home-recommendations-panel .home-carousel-slide { grid-area: 1 / 1; min-width: 0; }
 .home-recommendations-panel .home-carousel-slide-incoming { position: relative; }
-.home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid,
+.home-recommendations-panel .loading-skeleton-media-grid {
+  grid-template-columns: repeat(4, minmax(0, 220px));
+  justify-content: center;
+  gap: 12px;
+}
 .home-recommendations-panel .home-carousel-controls > button { width: 40px; height: 40px; }
 .home-recommendations-panel .home-carousel-page { color: var(--color-text-secondary); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.home-recommendations-panel .recommendation-card {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 10px;
-  min-width: 0;
-  aspect-ratio: auto;
-  background: var(--color-surface-soft);
-  border-color: var(--color-border);
-  box-shadow: none;
-}
-.home-recommendations-panel .recommendation-card > img, .home-recommendations-panel .catalog-card-placeholder { width: 78px; height: 116px; border-radius: 6px; transform: none; }
-.home-recommendations-panel .catalog-card-body { position: static; opacity: 1; transform: none; padding: 0; color: var(--color-ink); background: transparent; align-content: start; min-width: 0; overflow-wrap: anywhere; }
-.home-recommendations-panel .catalog-card-body h3 { font-size: 1rem; }
-.home-recommendations-panel .catalog-card-body p, .home-recommendations-panel .catalog-card-body small { color: var(--color-text-secondary); }
-.home-recommendations-panel .catalog-card-body .pill { position: static; margin-bottom: 0; }
-.home-recommendations-panel .recommendation-reason { color: var(--color-text-secondary) !important; background: var(--color-surface-muted); border-color: var(--color-border); }
-.home-recommendations-panel .catalog-detail-button { max-width: 100%; }
-.home-recommendations-panel .loading-skeleton-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .home-recommendations-link, .home-calendar-link { min-height: 36px; padding-inline: 11px; }
 .home-calendar-panel .release-calendar-panel { box-shadow: none; }
 @container home (max-width: 67rem) {
   .home-page .stats-grid, .home-page .loading-skeleton-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-shortcuts { gap: 9px; }
 }
 @container home (max-width: 52rem) {
   .home-overview-grid { grid-template-columns: minmax(0, 1fr); }
   .home-shortcuts { grid-template-columns: minmax(0, 1fr); }
 }
+@container home (max-width: 44rem) {
+  .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid,
+  .home-recommendations-panel .loading-skeleton-media-grid { grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px; }
+}
 @container home (max-width: 33rem) {
   .home-page .stats-grid, .home-page .loading-skeleton-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: minmax(0, 1fr); }
   .home-calendar-link, .home-recommendations-link { width: 100%; }
   .home-tracking-list .track-cover { flex-basis: 74px; width: 74px; height: 106px; }
   .home-tracking-list .track-main { flex-basis: 0; }

@@ -194,7 +194,9 @@ export const resources = {
         previousRecommendations: "Recomendaciones anteriores",
         nextRecommendations: "Siguientes recomendaciones",
         goToRecommendationPage: "Ir al grupo {{page}} de recomendaciones",
-        recommendationPage: "Grupo {{current}} de {{total}}"
+        recommendationPage: "Grupo {{current}} de {{total}}",
+        pauseRecommendations: "Pausar recomendaciones automáticas",
+        resumeRecommendations: "Reanudar recomendaciones automáticas"
       },
       tracking: {
         library: "Biblioteca personal",
@@ -817,7 +819,9 @@ export const resources = {
         previousRecommendations: "Previous recommendations",
         nextRecommendations: "Next recommendations",
         goToRecommendationPage: "Go to recommendation group {{page}}",
-        recommendationPage: "Group {{current}} of {{total}}"
+        recommendationPage: "Group {{current}} of {{total}}",
+        pauseRecommendations: "Pause automatic recommendations",
+        resumeRecommendations: "Resume automatic recommendations"
       },
       tracking: {
         library: "Personal library",
