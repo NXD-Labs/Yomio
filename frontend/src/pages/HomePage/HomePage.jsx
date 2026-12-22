@@ -1,7 +1,7 @@
 import { ArrowRight, BarChart3, Bookmark, BookOpen, Check, FilePlus2, Film, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { RecommendationCarousel } from "../../components/RecommendationCarousel/RecommendationCarousel";
+import { RecommendationList } from "../../components/RecommendationList/RecommendationList";
 import { StatCard } from "../../components/StatCard/StatCard";
 import { TrackCard } from "../../components/TrackCard/TrackCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -39,6 +39,25 @@ export function HomePage({ openAccountSettings }) {
         <StatCard icon={Check} to="/tracking?status=COMPLETED" label={t("home.stats.completed")} value={stats.finished} detail={t("home.stats.closedEntries")} />
         <StatCard icon={Sparkles} to="/tracking?sort=score" label={t("home.stats.averageScore")} value={stats.averageScore} detail={t("home.stats.outOfTen")} />
       </section>}
+
+      <div className="panel home-recommendations-panel">
+        <div className="panel-header">
+          <div>
+            <span className="eyebrow">{t("home.ideas")}</span>
+            <h2>{t("home.recommendations")}</h2>
+          </div>
+          <button className="ghost home-recommendations-link" type="button" onClick={() => navigate("/recommendations")}>
+            {t("home.viewAllRecommendations")} <ArrowRight size={17} />
+          </button>
+        </div>
+        {recommendationsLoading
+          ? <LoadingSkeleton variant="list" count={4} label={t("recommendations.calculating")} />
+          : pending || error
+            ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
+            : firstRecommendations.length > 0
+              ? <RecommendationList recommendations={firstRecommendations} onSelect={useRecommendation} />
+              : <div className="empty compact"><p>{t("recommendations.empty")}</p></div>}
+      </div>
 
       <div className="home-shortcuts">
         <Link className="home-shortcut" to="/wishlist">
@@ -94,25 +113,6 @@ export function HomePage({ openAccountSettings }) {
             </div>
             <ReleaseCalendarPage compact />
           </section>
-
-          <div className="panel home-recommendations-panel">
-            <div className="panel-header">
-              <div>
-                <span className="eyebrow">{t("home.ideas")}</span>
-                <h2>{t("home.recommendations")}</h2>
-              </div>
-              <button className="ghost home-recommendations-link" type="button" onClick={() => navigate("/recommendations")}>
-                {t("home.viewAllRecommendations")} <ArrowRight size={17} />
-              </button>
-            </div>
-            {recommendationsLoading
-              ? <LoadingSkeleton variant="list" count={3} label={t("recommendations.calculating")} />
-              : pending || error
-                ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
-                : firstRecommendations.length > 0
-                  ? <RecommendationCarousel recommendations={firstRecommendations} onSelect={useRecommendation} />
-                  : <div className="empty compact"><p>{t("recommendations.empty")}</p></div>}
-          </div>
         </aside>
       </section>
     </div>
