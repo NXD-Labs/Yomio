@@ -8,9 +8,7 @@ import "./RecommendationCarousel.css";
 
 gsap.registerPlugin(useGSAP);
 
-const ITEMS_PER_PAGE = 2;
-
-export function RecommendationCarousel({ recommendations, onSelect, onDismiss }) {
+export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, fillLastPage = false }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
   const pageRef = useRef(0);
@@ -25,11 +23,12 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss })
 
   const pages = useMemo(() => {
     const result = [];
-    for (let index = 0; index < recommendations.length; index += ITEMS_PER_PAGE) {
-      result.push(recommendations.slice(index, index + ITEMS_PER_PAGE));
+    for (let index = 0; index < recommendations.length; index += itemsPerPage) {
+      const start = fillLastPage ? Math.min(index, Math.max(0, recommendations.length - itemsPerPage)) : index;
+      result.push(recommendations.slice(start, start + itemsPerPage));
     }
     return result;
-  }, [recommendations]);
+  }, [recommendations, itemsPerPage, fillLastPage]);
 
   const normalizePage = (value) => {
     if (pages.length === 0) return 0;
@@ -86,10 +85,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss })
   }, [transition]);
 
   useEffect(() => {
-    if (paused || reducedMotion || pages.length < 2) return undefined;
+    if (!autoPlay || paused || reducedMotion || pages.length < 2) return undefined;
     const interval = window.setInterval(() => stepPage(1), 5000);
     return () => window.clearInterval(interval);
-  }, [paused, reducedMotion, pages.length]);
+  }, [autoPlay, paused, reducedMotion, pages.length]);
 
   useGSAP(() => {
     if (!transition) return undefined;
@@ -180,23 +179,23 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss })
       </div>
 
       {pages.length > 1 && (
-        <div className="home-carousel-controls" aria-label={t("recommendations.carouselControls", "Controles de recomendaciones")}>
-          <button type="button" onClick={() => stepPage(-1)} aria-label={t("common.previous", "Anterior")}>
+        <div className="home-carousel-controls" role="group" aria-label={t("home.recommendationCarousel")}>
+          <button type="button" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendations")}>
             <ChevronLeft size={18} />
           </button>
-          <div className="home-carousel-dots">
+          {pages.length <= 5 ? <div className="home-carousel-dots">
             {pages.map((_, index) => (
               <button
                 type="button"
                 className={index === requestedPageRef.current ? "active" : ""}
                 key={index}
                 onClick={() => navigateTo(index, index >= requestedPageRef.current ? 1 : -1)}
-                aria-label={t("recommendations.goToPage", { defaultValue: "Ir a la página {{page}}", page: index + 1 })}
+                aria-label={t("home.goToRecommendationPage", { page: index + 1 })}
                 aria-current={index === requestedPageRef.current ? "page" : undefined}
               />
             ))}
-          </div>
-          <button type="button" onClick={() => stepPage(1)} aria-label={t("common.next", "Siguiente")}>
+          </div> : <span className="home-carousel-page" aria-live="polite">{t("home.recommendationPage", { current: page + 1, total: pages.length })}</span>}
+          <button type="button" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendations")}>
             <ChevronRight size={18} />
           </button>
         </div>

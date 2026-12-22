@@ -1,7 +1,7 @@
 import { ArrowRight, BarChart3, Bookmark, BookOpen, Check, FilePlus2, Film, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { RecommendationList } from "../../components/RecommendationList/RecommendationList";
+import { RecommendationCarousel } from "../../components/RecommendationCarousel/RecommendationCarousel";
 import { StatCard } from "../../components/StatCard/StatCard";
 import { TrackCard } from "../../components/TrackCard/TrackCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton/LoadingSkeleton";
@@ -18,7 +18,6 @@ export function HomePage({ openAccountSettings }) {
   const { items: recommendations, loading: recommendationsLoading, pending, error, retry } = useRecommendations();
   const navigate = useNavigate();
   const recentItems = items.slice(0, 4);
-  const firstRecommendations = recommendations.slice(0, 4);
 
   function openEditor(item) {
     editItem(item);
@@ -54,8 +53,8 @@ export function HomePage({ openAccountSettings }) {
           ? <LoadingSkeleton variant="list" count={4} label={t("recommendations.calculating")} />
           : pending || error
             ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
-            : firstRecommendations.length > 0
-              ? <RecommendationList recommendations={firstRecommendations} onSelect={useRecommendation} />
+            : recommendations.length > 0
+              ? <RecommendationCarousel recommendations={recommendations} onSelect={useRecommendation} itemsPerPage={4} autoPlay={false} fillLastPage />
               : <div className="empty compact"><p>{t("recommendations.empty")}</p></div>}
       </div>
 

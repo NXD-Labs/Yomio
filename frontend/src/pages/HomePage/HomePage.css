@@ -44,7 +44,12 @@
 .home-tracking-list .track-main h3 { font-size: 1.2rem; line-height: 1.3; }
 .home-tracking-list .track-actions { flex: 1 0 100%; justify-content: flex-end; }
 .home-tracking-link { display: flex; justify-content: center; margin-top: 14px; text-decoration: none; }
-.home-recommendations-panel .recommendations-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.home-recommendations-panel .home-carousel-viewport { display: grid; min-height: 0; }
+.home-recommendations-panel .home-carousel-slide { grid-area: 1 / 1; min-width: 0; }
+.home-recommendations-panel .home-carousel-slide-incoming { position: relative; }
+.home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.home-recommendations-panel .home-carousel-controls > button { width: 40px; height: 40px; }
+.home-recommendations-panel .home-carousel-page { color: var(--color-text-secondary); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .home-recommendations-panel .recommendation-card {
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr);
@@ -69,7 +74,7 @@
 .home-calendar-panel .release-calendar-panel { box-shadow: none; }
 @container home (max-width: 67rem) {
   .home-page .stats-grid, .home-page .loading-skeleton-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-recommendations-panel .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-shortcuts { gap: 9px; }
 }
 @container home (max-width: 52rem) {
@@ -78,7 +83,7 @@
 }
 @container home (max-width: 33rem) {
   .home-page .stats-grid, .home-page .loading-skeleton-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-recommendations-panel .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: minmax(0, 1fr); }
+  .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid, .home-recommendations-panel .loading-skeleton-list { grid-template-columns: minmax(0, 1fr); }
   .home-calendar-link, .home-recommendations-link { width: 100%; }
   .home-tracking-list .track-cover { flex-basis: 74px; width: 74px; height: 106px; }
   .home-tracking-list .track-main { flex-basis: 0; }

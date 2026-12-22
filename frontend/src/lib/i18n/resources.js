@@ -193,7 +193,8 @@ export const resources = {
         recommendationCarousel: "Carrusel de recomendaciones",
         previousRecommendations: "Recomendaciones anteriores",
         nextRecommendations: "Siguientes recomendaciones",
-        goToRecommendationPage: "Ir al grupo {{page}} de recomendaciones"
+        goToRecommendationPage: "Ir al grupo {{page}} de recomendaciones",
+        recommendationPage: "Grupo {{current}} de {{total}}"
       },
       tracking: {
         library: "Biblioteca personal",
@@ -815,7 +816,8 @@ export const resources = {
         recommendationCarousel: "Recommendation carousel",
         previousRecommendations: "Previous recommendations",
         nextRecommendations: "Next recommendations",
-        goToRecommendationPage: "Go to recommendation group {{page}}"
+        goToRecommendationPage: "Go to recommendation group {{page}}",
+        recommendationPage: "Group {{current}} of {{total}}"
       },
       tracking: {
         library: "Personal library",
