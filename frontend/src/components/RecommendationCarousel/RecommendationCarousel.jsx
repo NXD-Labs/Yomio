@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, Pause, Play } from "lucide-react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +17,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const pendingNavigationRef = useRef(null);
   const transitionIdRef = useRef(0);
   const swipeRef = useRef(null);
+  const dragPreviewRef = useRef(null);
+  const dragAnimationRef = useRef(null);
   const suppressClickRef = useRef(false);
   const [page, setPage] = useState(0);
   const [hovered, setHovered] = useState(false);
@@ -71,6 +73,62 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     navigateTo(start + direction, direction);
   }
 
+  function finishTransition(current, commit = true) {
+    if (transitionRef.current?.id !== current.id) return;
+    const nextPage = commit ? current.toPage : current.fromPage;
+    pageRef.current = nextPage;
+    requestedPageRef.current = nextPage;
+    setPage(nextPage);
+    transitionRef.current = null;
+    dragPreviewRef.current = null;
+    setTransition(null);
+  }
+
+  function settleDrag(current, commit) {
+    const preview = dragPreviewRef.current;
+    if (preview?.id !== current.id) return;
+    preview.commit = commit;
+    const animation = dragAnimationRef.current;
+    if (animation?.id !== current.id || animation.settle) return;
+    const destination = commit ? animation.timeline.duration() : 0;
+    const distance = Math.abs(destination - animation.timeline.time());
+    if (distance < 0.001) {
+      finishTransition(current, commit);
+      return;
+    }
+    animation.settle = animation.timeline.tweenTo(destination, {
+      duration: Math.max(0.16, distance),
+      ease: "power2.out",
+      onComplete: () => finishTransition(current, commit)
+    });
+  }
+
+  function updateDragPreview(start, x, y) {
+    if (!advanceByOne || reducedMotion) return;
+    const horizontal = Math.abs(x) >= 8 && Math.abs(x) > Math.abs(y) * 1.25;
+    let current = transitionRef.current;
+    if (current && !current.interactive) return;
+    if (!horizontal && !current) return;
+    const direction = horizontal ? (x < 0 ? 1 : -1) : current.direction;
+    if (!current || current.direction !== direction) {
+      current = {
+        id: ++transitionIdRef.current,
+        fromPage: pageRef.current,
+        toPage: normalizePage(pageRef.current + direction),
+        direction,
+        interactive: true
+      };
+      transitionRef.current = current;
+      requestedPageRef.current = current.toPage;
+      dragPreviewRef.current = { id: current.id, progress: 0, commit: null };
+      setTransition(current);
+    }
+    const preview = dragPreviewRef.current;
+    preview.progress = horizontal ? Math.min(1, Math.abs(x) / start.stride) : 0;
+    const animation = dragAnimationRef.current;
+    if (animation?.id === current.id) animation.timeline.progress(preview.progress, true);
+  }
+
   function beginSwipe(event) {
     suppressClickRef.current = false;
     const mouse = event.pointerType === "mouse";
@@ -79,36 +137,49 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       cancelSwipe();
       return;
     }
-    if (pages.length < 2 || event.target.closest("dialog")) return;
-    swipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, mouse };
+    if (pages.length < 2 || event.target.closest("dialog") || (advanceByOne && transitionRef.current)) return;
+    const cards = rootRef.current.querySelectorAll("[data-carousel-layer='outgoing'] .recommendation-card");
+    const first = cards[0].getBoundingClientRect();
+    const second = cards[1]?.getBoundingClientRect();
+    const stride = second ? Math.abs(second.left - first.left) || first.width : first.width;
+    swipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, mouse, stride };
     setDragging(true);
   }
 
   function trackSwipe(event) {
     const start = swipeRef.current;
-    if (!start?.mouse || start.id !== event.pointerId) return;
-    if (event.buttons === 0) {
+    if (!start || start.id !== event.pointerId) return;
+    if (start.mouse && event.buttons === 0) {
       cancelSwipe();
       return;
     }
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) start.moved = true;
+    const x = event.clientX - start.x;
+    const y = event.clientY - start.y;
+    if (Math.hypot(x, y) >= 8) start.moved = true;
+    updateDragPreview(start, x, y);
   }
 
   function cancelSwipe() {
+    if (!swipeRef.current) return;
     swipeRef.current = null;
     setDragging(false);
+    const current = transitionRef.current;
+    if (current?.interactive) settleDrag(current, false);
   }
 
   function endSwipe(event) {
     const start = swipeRef.current;
     if (!start || start.id !== event.pointerId) return;
-    cancelSwipe();
     const x = event.clientX - start.x;
     const y = event.clientY - start.y;
-    if (start.mouse && (start.moved || Math.hypot(x, y) >= 8)) suppressClickRef.current = true;
-    if (Math.abs(x) < 48 || Math.abs(x) <= Math.abs(y) * 1.25) return;
-    suppressClickRef.current = true;
-    stepPage(x < 0 ? 1 : -1);
+    const shouldAdvance = Math.abs(x) >= 48 && Math.abs(x) > Math.abs(y) * 1.25;
+    if (start.moved || Math.hypot(x, y) >= 8) suppressClickRef.current = true;
+    updateDragPreview(start, x, y);
+    swipeRef.current = null;
+    setDragging(false);
+    const current = transitionRef.current;
+    if (current?.interactive) settleDrag(current, shouldAdvance);
+    else if (shouldAdvance) stepPage(x < 0 ? 1 : -1);
   }
 
   function suppressSwipeClick(event) {
@@ -119,8 +190,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   }
 
   useEffect(() => {
-    if (!dragging || !swipeRef.current?.mouse) return undefined;
-    // Mouse capture is not implicit: also handle moves and release outside the carousel.
+    if (!dragging) return undefined;
+    // Continue tracking a gesture even outside the carousel.
     window.addEventListener("pointermove", trackSwipe);
     window.addEventListener("pointerup", endSwipe, true);
     window.addEventListener("pointercancel", cancelSwipe);
@@ -131,7 +202,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       window.removeEventListener("pointercancel", cancelSwipe);
       window.removeEventListener("blur", cancelSwipe);
     };
-  }, [dragging, pages.length]);
+  }, [dragging, pages.length, advanceByOne, reducedMotion]);
 
   useEffect(() => {
     if (pages.length === 0) {
@@ -175,22 +246,22 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     gsap.set(incomingLayer, { autoAlpha: 1 });
 
     const timeline = gsap.timeline({
-      defaults: { ease: "power2.out" },
-      onComplete: () => {
-        pageRef.current = transition.toPage;
-        setPage(transition.toPage);
-        transitionRef.current = null;
-        setTransition(null);
-      }
+      paused: Boolean(transition.interactive),
+      defaults: { ease: transition.interactive ? "none" : "power2.out" },
+      onComplete: transition.interactive ? undefined : () => finishTransition(transition)
     });
 
-    if (advanceByOne) {
+    const adjacent = advanceByOne && normalizePage(transition.fromPage + transition.direction) === transition.toPage;
+    if (adjacent) {
       const forward = transition.direction > 0;
       const exiting = forward ? outgoingCards[0] : outgoingCards.at(-1);
       const entering = forward ? incomingCards.at(-1) : incomingCards[0];
       const sharedOutgoing = forward ? outgoingCards.slice(1) : outgoingCards.slice(0, -1);
       const sharedIncoming = forward ? incomingCards.slice(0, -1) : incomingCards.slice(1);
 
+      const first = outgoingCards[0].getBoundingClientRect();
+      const second = outgoingCards[1].getBoundingClientRect();
+      const stride = Math.abs(second.left - first.left) || first.width;
       // Start each retained card at its previous position, including row changes on mobile.
       if (!reducedMotion) {
         sharedIncoming.forEach((card, index) => {
@@ -200,13 +271,25 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         });
       }
       gsap.set(sharedOutgoing, { autoAlpha: 0 });
-      gsap.set(entering, { autoAlpha: 0, xPercent: reducedMotion ? 0 : 100 * transition.direction });
+      gsap.set(entering, { autoAlpha: 0, x: reducedMotion ? 0 : stride * transition.direction });
 
       const duration = reducedMotion ? 0.14 : 0.42;
       timeline
-        .to(exiting, { autoAlpha: 0, xPercent: reducedMotion ? 0 : -100 * transition.direction, duration }, 0)
+        .to(exiting, { autoAlpha: 0, x: reducedMotion ? 0 : -stride * transition.direction, duration }, 0)
         .to(sharedIncoming, { x: 0, y: 0, duration }, 0)
-        .to(entering, { autoAlpha: 1, xPercent: 0, duration }, 0);
+        .to(entering, { autoAlpha: 1, x: 0, duration }, 0);
+      if (transition.interactive) {
+        const animation = { id: transition.id, timeline, settle: null };
+        dragAnimationRef.current = animation;
+        const preview = dragPreviewRef.current;
+        timeline.progress(preview.progress, true);
+        if (preview.commit !== null) settleDrag(transition, preview.commit);
+        return () => {
+          animation.settle?.kill();
+          timeline.kill();
+          if (dragAnimationRef.current?.id === transition.id) dragAnimationRef.current = null;
+        };
+      }
       return () => timeline.kill();
     }
 
@@ -273,11 +356,11 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         onDragStart={event => { if (pages.length > 1 && !event.target.closest("dialog")) event.preventDefault(); }}
         onClickCapture={suppressSwipeClick}
       >
-        <div className="home-carousel-slide" data-carousel-layer="outgoing" aria-hidden={Boolean(transition)} inert={Boolean(transition)}>
+        <div className="home-carousel-slide" data-carousel-layer="outgoing" aria-hidden={Boolean(transition && !transition.interactive)} inert={Boolean(transition && !transition.interactive)}>
           <RecommendationList recommendations={outgoingPage} onSelect={onSelect} onDismiss={onDismiss} />
         </div>
         {incomingPage && (
-          <div className="home-carousel-slide home-carousel-slide-incoming" data-carousel-layer="incoming">
+          <div className="home-carousel-slide home-carousel-slide-incoming" data-carousel-layer="incoming" aria-hidden={Boolean(transition?.interactive)} inert={Boolean(transition?.interactive)}>
             <RecommendationList recommendations={incomingPage} onSelect={onSelect} onDismiss={onDismiss} />
           </div>
         )}
@@ -287,6 +370,9 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         <div className="home-carousel-controls" role="group" aria-label={t("home.recommendationCarousel")}>
           {autoPlay && !reducedMotion && <button type="button" className="home-carousel-playback" onClick={() => setPaused(value => !value)} aria-label={t(paused ? "home.resumeRecommendations" : "home.pauseRecommendations")}>
             {paused ? <Play size={16} /> : <Pause size={16} />}
+          </button>}
+          {advanceByOne && <button type="button" onClick={() => navigateTo(0, pageRef.current === pages.length - 1 ? 1 : -1)} disabled={page === 0 && !transition} aria-label={t("home.firstRecommendation")} title={t("home.firstRecommendation")}>
+            <ChevronsLeft size={18} />
           </button>}
           <button type="button" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendations")}>
             <ChevronLeft size={18} />
