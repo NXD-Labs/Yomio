@@ -10,6 +10,17 @@
   touch-action: pan-y pinch-zoom;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .home-carousel-viewport.is-draggable .recommendation-card {
+    cursor: grab;
+    user-select: none;
+  }
+  .home-carousel-viewport.is-draggable.is-dragging .recommendation-card,
+  .home-carousel-viewport.is-draggable.is-dragging .recommendation-card button {
+    cursor: grabbing;
+  }
+}
+
 .home-carousel-slide {
   width: 100%;
 }

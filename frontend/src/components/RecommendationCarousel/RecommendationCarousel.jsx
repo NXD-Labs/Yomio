@@ -21,7 +21,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const [page, setPage] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [touching, setTouching] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [paused, setPaused] = useState(false);
   const [transition, setTransition] = useState(null);
   const reducedMotion = useReducedMotion();
@@ -38,7 +38,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     return result;
   }, [recommendations, itemsPerPage, advanceByOne]);
 
-  const rotating = autoPlay && !paused && !hovered && !focused && !touching && !reducedMotion && pages.length > 1;
+  const rotating = autoPlay && !paused && !hovered && !focused && !dragging && !reducedMotion && pages.length > 1;
 
   const normalizePage = (value) => {
     if (pages.length === 0) return 0;
@@ -73,19 +73,30 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
 
   function beginSwipe(event) {
     suppressClickRef.current = false;
-    if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+    const mouse = event.pointerType === "mouse";
+    if (mouse && event.button !== 0) return;
     if (!event.isPrimary) {
       cancelSwipe();
       return;
     }
     if (pages.length < 2 || event.target.closest("dialog")) return;
-    swipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    setTouching(true);
+    swipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, mouse };
+    setDragging(true);
+  }
+
+  function trackSwipe(event) {
+    const start = swipeRef.current;
+    if (!start?.mouse || start.id !== event.pointerId) return;
+    if (event.buttons === 0) {
+      cancelSwipe();
+      return;
+    }
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) start.moved = true;
   }
 
   function cancelSwipe() {
     swipeRef.current = null;
-    setTouching(false);
+    setDragging(false);
   }
 
   function endSwipe(event) {
@@ -94,17 +105,33 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     cancelSwipe();
     const x = event.clientX - start.x;
     const y = event.clientY - start.y;
+    if (start.mouse && (start.moved || Math.hypot(x, y) >= 8)) suppressClickRef.current = true;
     if (Math.abs(x) < 48 || Math.abs(x) <= Math.abs(y) * 1.25) return;
     suppressClickRef.current = true;
     stepPage(x < 0 ? 1 : -1);
   }
 
   function suppressSwipeClick(event) {
-    if (!suppressClickRef.current) return;
+    if (!suppressClickRef.current || event.detail === 0) return;
     suppressClickRef.current = false;
     event.preventDefault();
     event.stopPropagation();
   }
+
+  useEffect(() => {
+    if (!dragging || !swipeRef.current?.mouse) return undefined;
+    // Mouse capture is not implicit: also handle moves and release outside the carousel.
+    window.addEventListener("pointermove", trackSwipe);
+    window.addEventListener("pointerup", endSwipe, true);
+    window.addEventListener("pointercancel", cancelSwipe);
+    window.addEventListener("blur", cancelSwipe);
+    return () => {
+      window.removeEventListener("pointermove", trackSwipe);
+      window.removeEventListener("pointerup", endSwipe, true);
+      window.removeEventListener("pointercancel", cancelSwipe);
+      window.removeEventListener("blur", cancelSwipe);
+    };
+  }, [dragging, pages.length]);
 
   useEffect(() => {
     if (pages.length === 0) {
@@ -235,12 +262,15 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
       <div
-        className="home-carousel-viewport"
+        className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
         aria-live={rotating ? "off" : "polite"}
         aria-atomic="true"
         onPointerDown={beginSwipe}
+        onPointerMove={trackSwipe}
         onPointerUp={endSwipe}
         onPointerCancel={cancelSwipe}
+        onLostPointerCapture={event => { if (swipeRef.current?.id === event.pointerId) cancelSwipe(); }}
+        onDragStart={event => { if (pages.length > 1 && !event.target.closest("dialog")) event.preventDefault(); }}
         onClickCapture={suppressSwipeClick}
       >
         <div className="home-carousel-slide" data-carousel-layer="outgoing" aria-hidden={Boolean(transition)} inert={Boolean(transition)}>
