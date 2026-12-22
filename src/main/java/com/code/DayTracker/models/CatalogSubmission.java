@@ -33,6 +33,8 @@ public class CatalogSubmission {
     private Integer totalUnits;
     private Integer latestReleasedUnit;
     private Integer startYear;
+    @Column(nullable = false)
+    private boolean adultContent;
 
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     private ReviewStatus reviewStatus = ReviewStatus.PENDING;
@@ -91,6 +93,8 @@ public class CatalogSubmission {
     public Integer getTotalUnits() { return totalUnits; }
     public Integer getLatestReleasedUnit() { return latestReleasedUnit; }
     public Integer getStartYear() { return startYear; }
+    public boolean isAdultContent() { return adultContent; }
+    public void classifyAdultContent(boolean adultContent) { this.adultContent = adultContent; }
     public ReviewStatus getReviewStatus() { return reviewStatus; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getReviewedAt() { return reviewedAt; }

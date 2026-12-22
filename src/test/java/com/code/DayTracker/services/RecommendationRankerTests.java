@@ -65,6 +65,27 @@ class RecommendationRankerTests {
         assertThat(items.getFirst().reason().title()).isNull();
     }
 
+    @Test
+    void adultCandidatesAreOptInAndAdultHistoryCannotAppearInExplanations() {
+        CatalogMedia restricted = new CatalogMedia(20, MediaType.MANGA);
+        ReflectionTestUtils.setField(restricted, "id", 20L);
+        restricted.updateDetails("Restricted example", null, null, null, null, null, null, null,
+                "FINISHED", null, 10, null, 90, 1000, "Fantasy", null, null, null, null, null, null);
+        restricted.classifyAdultContent(true);
+        var history = List.of(new RecommendationSignal(21L, "Private restricted reading", MediaType.MANGA, "Fantasy",
+                ReadingStatus.COMPLETED, true, 10, true, 10, 10, now, true));
+        var result = ranker.rank(new RecommendationDataStore.ProfileData(history,
+                new RecommendationPreferenceResponse(List.of(), List.of()), Set.of()),
+                catalog(fantasy, CatalogMediaResponse.from(restricted)), now);
+        var publicResults = ranker.select(result, null, null, null, null, false);
+        assertThat(publicResults).singleElement().satisfies(item -> {
+            assertThat(item.media().id()).isEqualTo(1L);
+            assertThat(item.explanation()).doesNotContain("Private restricted reading");
+        });
+        assertThat(ranker.select(result, null, null, null, null, false, true))
+                .extracting(item -> item.media().id()).containsExactlyInAnyOrder(1L, 20L);
+    }
+
     static CatalogMediaResponse media(long id, MediaType type, String title, String genres, int quality, int popularity) {
         CatalogMedia media = new CatalogMedia(Math.toIntExact(id), type);
         ReflectionTestUtils.setField(media, "id", id);

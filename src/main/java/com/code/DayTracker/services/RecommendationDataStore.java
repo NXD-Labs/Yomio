@@ -10,6 +10,7 @@ import com.code.DayTracker.repositories.CatalogMediaRepository;
 import com.code.DayTracker.repositories.RecommendationDismissalRepository;
 import com.code.DayTracker.repositories.RecommendationPreferenceRepository;
 import com.code.DayTracker.repositories.TrackedItemRepository;
+import com.code.DayTracker.security.AdultContentAccess;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,7 +78,8 @@ public class RecommendationDataStore {
 
     @Transactional
     public void dismiss(Long userId, Long mediaId) {
-        if (!catalog.existsById(mediaId)) throw new ResourceNotFoundException("Catalog title not found");
+        catalog.findById(mediaId).map(AdultContentAccess::requireVisible)
+                .orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
         if (dismissals.dismiss(userId, mediaId) > 0) events.publishEvent(new RecommendationProfileChanged(userId));
     }
 

@@ -45,8 +45,10 @@ function getInitialTheme() {
 }
 
 export function AppLayout({ children }) {
+  const { user } = useAuth();
+  // Recreate private views and requests whenever content visibility changes.
   return (
-    <TrackerProvider>
+    <TrackerProvider key={`${user?.id ?? "anonymous"}:${Boolean(user?.showAdultContent)}`}>
       <AppShell>{children}</AppShell>
     </TrackerProvider>
   );

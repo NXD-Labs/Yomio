@@ -3,6 +3,7 @@ package com.code.DayTracker.services;
 import com.code.DayTracker.dto.*;
 import com.code.DayTracker.models.*;
 import com.code.DayTracker.repositories.*;
+import com.code.DayTracker.security.AdultContentAccess;
 import java.util.List;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ public class CommunityService {
 
     @Transactional(readOnly=true)
     public CommunityThreadResponse thread(Long mediaId,int unit,String username,boolean revealFuture,boolean revealSpoilers){
+        media.findById(mediaId).map(AdultContentAccess::requireVisible).orElseThrow(()->new IllegalArgumentException("Catalog title not found"));
         int progress=progress(mediaId,username);
         if(unit>progress && !revealFuture){return new CommunityThreadResponse(mediaId,unit,progress,true,progress==0?"Registra tu progreso para desbloquear la conversación.":"Este punto supera tu progreso y puede contener spoilers.",List.of());}
         List<CommunityCommentResponse> values=comments.findAllByMediaIdAndUnitNumberOrderByCreatedAtAsc(mediaId,unit).stream().map(c->toResponse(c,username,revealSpoilers)).toList();
@@ -25,7 +27,7 @@ public class CommunityService {
     @Transactional
     public CommunityCommentResponse create(Long mediaId,CommunityCommentRequest request,String username){
         if(request.unitNumber()>progress(mediaId,username)) throw new AccessDeniedException("Complete this chapter or episode before commenting");
-        CatalogMedia catalogMedia=media.findById(mediaId).orElseThrow(()->new IllegalArgumentException("Catalog title not found"));
+        CatalogMedia catalogMedia=media.findById(mediaId).map(AdultContentAccess::requireVisible).orElseThrow(()->new IllegalArgumentException("Catalog title not found"));
         CommunityComment parent=null;
         if(request.parentId()!=null){parent=comments.findById(request.parentId()).orElseThrow(()->new IllegalArgumentException("Parent comment not found")); if(!parent.getMedia().getId().equals(mediaId)||!parent.getUnitNumber().equals(request.unitNumber())) throw new IllegalArgumentException("Reply must belong to the same conversation");}
         CommunityComment saved=comments.save(new CommunityComment(user(username),catalogMedia,request.unitNumber(),parent,request.body().trim(),request.spoiler()));
@@ -35,6 +37,7 @@ public class CommunityService {
     @Transactional
     public boolean toggleReaction(Long commentId,String username){
         CommunityComment comment=comments.findById(commentId).orElseThrow(()->new IllegalArgumentException("Comment not found"));
+        AdultContentAccess.requireVisible(comment.getMedia());
         if(comment.getUnitNumber()>progress(comment.getMedia().getId(),username)) throw new AccessDeniedException("Reaction blocked by spoiler protection");
         var existing=reactions.findByUserUsernameAndCommentId(username,commentId);
         if(existing.isPresent()){reactions.delete(existing.get());return false;}

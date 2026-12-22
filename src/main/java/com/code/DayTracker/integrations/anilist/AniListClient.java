@@ -36,6 +36,7 @@ public class AniListClient {
                   averageScore
                   popularity
                   genres
+                  isAdult
                   synonyms
                   startDate {
                     year
@@ -68,6 +69,7 @@ public class AniListClient {
                 averageScore
                 popularity
                 genres
+                isAdult
                 synonyms
                 startDate { year }
                 endDate { year }
@@ -206,6 +208,23 @@ public class AniListClient {
         if (response == null || response.data() == null || response.data().Page() == null
                 || response.data().Page().media() == null) {
             throw new IllegalStateException("Release details unavailable");
+        }
+        return response.data().Page().media();
+    }
+
+    public List<AniListMedia> adultDetails(List<Integer> ids) {
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() > 50) throw new IllegalArgumentException("Classification batch exceeds 50 titles");
+        String query = """
+                query ($ids: [Int]) {
+                  Page(page: 1, perPage: 50) { media(id_in: $ids) { id isAdult genres } }
+                }
+                """;
+        var response = executeWithRateLimit(() -> restClient.post()
+                .body(Map.of("query", query, "variables", Map.of("ids", ids)))
+                .retrieve().body(AniListGraphQlResponse.class));
+        if (response == null || response.data() == null || response.data().Page() == null || response.data().Page().media() == null) {
+            throw new IllegalStateException("Adult classification unavailable");
         }
         return response.data().Page().media();
     }

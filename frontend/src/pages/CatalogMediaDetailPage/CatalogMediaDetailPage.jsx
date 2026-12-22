@@ -19,7 +19,7 @@ export function CatalogMediaDetailPage() {
   const navigate = useNavigate();
   const { token, isAdmin } = useAuth();
   const { setForm, saveItem, addToWishlist, editItem, startWishlistItem, editorOpen, items, wishlistItems, status, clearStatus, loading, initialLoading, releaseUpdates } = useTracker();
-  const [media, setMedia] = useState(location.state?.media ?? null);
+  const [media, setMedia] = useState(null);
   const [localizedDescription, setLocalizedDescription] = useState(null);
   const [translationPending, setTranslationPending] = useState(false);
   const spanish = i18n.resolvedLanguage?.startsWith("es");
@@ -35,7 +35,7 @@ export function CatalogMediaDetailPage() {
     }
     return () => { active = false; };
   }, [id, token, spanish]);
-  const [detailLoading, setDetailLoading] = useState(!location.state?.media);
+  const [detailLoading, setDetailLoading] = useState(true);
   const observedReleaseVersion = useRef(releaseUpdates.version);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const registerButtonRef = useRef(null);
@@ -44,9 +44,11 @@ export function CatalogMediaDetailPage() {
 
   useEffect(() => {
     let active = true;
+    setMedia(null);
+    setDetailLoading(true);
     apiRequest(`/api/catalog/${id}`, {}, token)
       .then((data) => active && setMedia(data))
-      .catch(() => active && setMedia(location.state?.media ?? null))
+      .catch(() => active && setMedia(null))
       .finally(() => active && setDetailLoading(false));
     return () => { active = false; };
   }, [id, token]);
@@ -191,6 +193,9 @@ export function CatalogMediaDetailPage() {
         {!registrationOpen && !editorOpen && <Notice message={status} onClose={clearStatus} />}
       </section>
 
+      {isAdmin && media.anilistId == null && <ManualContentClassification media={media} token={token} onSaved={() => {
+        apiRequest(`/api/catalog/${id}`, {}, token).then(setMedia).catch(() => setMedia(null));
+      }} />}
       {isAdmin && ["MANGA", "MANHWA"].includes(media.type) && <ChapterReleaseEditor key={media.id} mediaId={media.id} token={token} />}
 
       {registrationOpen && (
@@ -247,6 +252,31 @@ function buildMetadata(media, t) {
   const total = video ? media.episodes : media.chapters;
   return [media.startYear || media.seasonYear, total && media.type !== "MOVIE" ? `${total} ${video ? t("common.episodesShort") : t("common.chaptersShort")}` : null, media.status ? t(`catalog.statuses.${media.status}`, { defaultValue: media.status }) : null, media.averageScore ? `${media.averageScore}/100` : null]
     .filter(Boolean).join(" · ");
+}
+
+function ManualContentClassification({ media, token, onSaved }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function classify(adultContent) {
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest(`/api/admin/catalog/${media.id}/adult-content`, {
+        method: "PUT", body: JSON.stringify({ adultContent })
+      }, token);
+      onSaved();
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel stack">
+    <h2>{t("submissions.classifyAdult")}</h2>
+    <div className="tracking-form-actions">
+      <button className="ghost" type="button" disabled={busy} onClick={() => classify(true)}>{t("submissions.markAdult")}</button>
+      <button className="ghost" type="button" disabled={busy} onClick={() => classify(false)}>{t("submissions.markGeneral")}</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }
 
 function ChapterReleaseEditor({ mediaId, token }) {

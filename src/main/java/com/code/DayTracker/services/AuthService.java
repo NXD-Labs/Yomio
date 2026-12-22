@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-    private static final String CURRENT_POLICIES_VERSION = "2026-12-11";
+    private static final String CURRENT_POLICIES_VERSION = "2026-12-22";
 
     private final String dummyPasswordHash;
     private final JwtService jwtService;

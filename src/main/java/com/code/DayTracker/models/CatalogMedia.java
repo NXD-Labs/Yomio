@@ -75,6 +75,9 @@ public class CatalogMedia {
     @Column(length = 500)
     private String genres;
 
+    // Null represents an older title awaiting classification and is restricted by default.
+    private Boolean adultContent = false;
+
     private Integer startYear;
 
     private Integer endYear;
@@ -210,6 +213,12 @@ public class CatalogMedia {
 
     public Integer getPopularity() {
         return popularity;
+    }
+
+    public boolean isAdultContent() { return !Boolean.FALSE.equals(adultContent); }
+
+    public void classifyAdultContent(Boolean adultContent) {
+        this.adultContent = adultContent;
     }
 
     public String getGenres() {

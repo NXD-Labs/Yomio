@@ -27,6 +27,7 @@ class ApiEndpointContractTests {
         Set<String> expected = Set.of(
                 "/api/auth/register", "/api/auth/login", "/api/auth/password-reset/request",
                 "/api/auth/password-reset/confirm", "/api/auth/password-reset/account", "/api/account/profile", "/api/catalog",
+                "/api/account/content-preferences", "/api/admin/catalog/{id}/adult-content",
                 "/api/catalog/{id}", "/api/catalog/page", "/api/catalog/refresh",
                 "/api/catalog/refresh-release-progress", "/api/releases/events", "/api/tracks", "/api/tracks/{id}",
                 "/api/tracks/releases", "/api/admin/catalog/{mediaId}/chapter-releases", "/api/catalog-localization/{id}",

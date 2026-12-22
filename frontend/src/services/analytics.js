@@ -91,15 +91,22 @@ export function setAnalyticsConsent(granted) {
   window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
 }
 
+function safeAnalyticsPath(path) {
+  return path.replace(/^(\/catalog\/(?:anime|manga|manhwa|movie))\/[^/]+\/?$/i, "$1/detail")
+    .replace(/^(\/(?:stories|ratings))\/[^/]+\/?$/i, "$1/detail");
+}
+
 export function trackPageView(path, title) {
   const granted = analyticsConsentStatus() === "granted";
   if (measurementId) window[`ga-disable-${measurementId}`] = !granted;
   if (!granted) return;
   loadGoogleTag();
+  const safePath = safeAnalyticsPath(path);
   window.gtag?.("event", "page_view", {
-    page_path: path,
-    page_title: title,
-    page_location: new URL(window.location.pathname, window.location.origin).href
+    page_path: safePath,
+    page_title: safePath === path ? title : "Detalle de título | Yomio",
+    page_location: new URL(safePath, window.location.origin).href,
+    page_referrer: ""
   });
 }
 
@@ -107,5 +114,14 @@ export function trackEvent(name) {
   if (!ALLOWED_EVENTS.has(name)) return;
   const event = { event: name };
   window.dispatchEvent(new CustomEvent("yomio:analytics", { detail: event }));
-  if (analyticsConsentStatus() === "granted") window.gtag?.("event", name);
+  if (analyticsConsentStatus() === "granted") {
+    const path = window.location.pathname;
+    const safePath = safeAnalyticsPath(path);
+    window.gtag?.("event", name, {
+      page_path: safePath,
+      page_location: new URL(safePath, window.location.origin).href,
+      page_title: safePath === path ? document.title : "Detalle de título | Yomio",
+      page_referrer: ""
+    });
+  }
 }

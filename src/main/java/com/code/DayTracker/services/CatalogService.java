@@ -2,6 +2,7 @@ package com.code.DayTracker.services;
 
 import com.code.DayTracker.dto.CatalogMediaResponse;
 import com.code.DayTracker.dto.CatalogPageResponse;
+import com.code.DayTracker.exceptions.ResourceNotFoundException;
 import com.code.DayTracker.integrations.anilist.AniListClient;
 import com.code.DayTracker.integrations.anilist.AniListMedia;
 import com.code.DayTracker.integrations.mangadex.MangaDexClient;
@@ -11,6 +12,7 @@ import com.code.DayTracker.integrations.kitsu.KitsuResponse;
 import com.code.DayTracker.models.CatalogMedia;
 import com.code.DayTracker.models.MediaType;
 import com.code.DayTracker.repositories.CatalogMediaRepository;
+import com.code.DayTracker.security.AdultContentAccess;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,8 +96,8 @@ public class CatalogService {
         String normalizedQuery = normalizeQuery(query);
         String normalizedStatus = normalizeQuery(status);
         PageRequest pageRequest = PageRequest.of(page, size);
-        Page<CatalogMedia> results = normalizedQuery == null && normalizedStatus == null
-                ? listCatalog(type, pageRequest)
+        Page<CatalogMedia> results = AdultContentAccess.allowed()
+                ? catalogMediaRepository.search(normalizedQuery, type, normalizedStatus, pageRequest, true)
                 : catalogMediaRepository.search(normalizedQuery, type, normalizedStatus, pageRequest);
         return new CatalogPageResponse(
                 results.getContent().stream().map(CatalogMediaResponse::from).toList(),
@@ -109,8 +111,18 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public CatalogMediaResponse findById(Long id) {
         return catalogMediaRepository.findById(id)
+                .map(AdultContentAccess::requireVisible)
                 .map(CatalogMediaResponse::from)
-                .orElseThrow(() -> new IllegalArgumentException("Catalog title not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
+    }
+
+    @Transactional
+    public void classifyManualTitle(Long id, boolean adult) {
+        var media = catalogMediaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
+        if (media.getAnilistId() != null) throw new IllegalArgumentException("Provider titles are classified by their source");
+        media.classifyAdultContent(adult);
+        events.publishEvent(new CatalogAdultClassificationChanged());
     }
 
     @Transactional
@@ -336,6 +348,14 @@ public class CatalogService {
             }
             Instant nextRelease = aniListMedia.nextAiringEpisode() == null || aniListMedia.nextAiringEpisode().airingAt() == null
                     ? null : Instant.ofEpochSecond(aniListMedia.nextAiringEpisode().airingAt());
+            Boolean adult = AdultClassificationWorker.classification(aniListMedia);
+            if (adult != null) {
+                if (catalogMedia.getId() != null && catalogMedia.isAdultContent() != adult) {
+                    events.publishEvent(new CatalogAdultClassificationChanged());
+                }
+                catalogMedia.classifyAdultContent(adult);
+            }
+            else if (catalogMedia.getId() == null) catalogMedia.classifyAdultContent(null);
             catalogMedia.updateReleaseProgress(latestReleased, nextRelease);
             catalogMediaRepository.save(catalogMedia);
             saved++;
@@ -375,14 +395,6 @@ public class CatalogService {
         }
         return query.trim();
     }
-
-    private Page<CatalogMedia> listCatalog(MediaType type, PageRequest pageRequest) {
-        if (type == null) {
-            return catalogMediaRepository.findAllByOrderByPopularityDescAverageScoreDesc(pageRequest);
-        }
-        return catalogMediaRepository.findByTypeOrderByPopularityDescAverageScoreDesc(type, pageRequest);
-    }
-
     private String firstPresent(String... values) {
         for (String value : values) {
             if (Objects.nonNull(value) && !value.isBlank()) {

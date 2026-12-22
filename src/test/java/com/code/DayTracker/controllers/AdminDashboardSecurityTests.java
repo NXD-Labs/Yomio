@@ -73,4 +73,14 @@ class AdminDashboardSecurityTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void contentPreferenceRequiresAuthenticationAndClassificationRequiresAdministrator() throws Exception {
+        mockMvc.perform(put("/api/account/content-preferences").contentType("application/json")
+                        .content("{\"showAdultContent\":true,\"adultConfirmed\":true}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/admin/catalog/99/adult-content").with(user("reader").roles("USER"))
+                        .contentType("application/json").content("{\"adultContent\":false}"))
+                .andExpect(status().isForbidden());
+    }
+
 }

@@ -81,9 +81,21 @@ public interface CatalogMediaRepository extends JpaRepository<CatalogMedia, Long
                       @Param("unit") Integer unit, @Param("nextRelease") Instant nextRelease,
                       @Param("episodes") Integer episodes, @Param("chapters") Integer chapters);
 
+    @Query("select m.anilistId from CatalogMedia m where m.adultContent is null and m.anilistId is not null and m.anilistId > :after order by m.anilistId")
+    List<Integer> unclassifiedAniListIds(@Param("after") int after, Pageable pageable);
+
+    @Modifying
+    @Query("update CatalogMedia m set m.adultContent = :adult where m.anilistId = :id and m.adultContent is null")
+    int classifyUnknown(@Param("id") Integer id, @Param("adult") boolean adult);
+
     default Page<CatalogMedia> search(String query, MediaType type, String status, Pageable pageable) {
+        return search(query, type, status, pageable, false);
+    }
+
+    default Page<CatalogMedia> search(String query, MediaType type, String status, Pageable pageable, boolean includeAdult) {
         Specification<CatalogMedia> filters = (media, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (!includeAdult) predicates.add(builder.isFalse(media.get("adultContent")));
             if (type != null) {
                 predicates.add(builder.equal(media.get("type"), type));
             }

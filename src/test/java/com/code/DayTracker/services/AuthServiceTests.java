@@ -51,7 +51,7 @@ class AuthServiceTests {
         verify(users).save(user.capture());
         assertEquals(Role.USER, user.getValue().getRole());
         assertEquals("reader@example.com", user.getValue().getEmail());
-        assertEquals("2026-12-11", ReflectionTestUtils.getField(user.getValue(), "policiesVersion"));
+        assertEquals("2026-12-22", ReflectionTestUtils.getField(user.getValue(), "policiesVersion"));
         verify(events).publishEvent(new TransactionalMail.Welcome("reader@example.com"));
     }
 

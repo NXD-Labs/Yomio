@@ -44,7 +44,13 @@ public class RecommendationService {
 
     public CompletableFuture<List<RecommendationResponse>> recommend(Long userId, MediaType type, String genre,
                                                                       String status, Integer maxLength, boolean includeFinished) {
-        return ranking(userId).thenApply(result -> ranker.select(result, type, genre, status, maxLength, includeFinished));
+        return recommend(userId, type, genre, status, maxLength, includeFinished, false);
+    }
+
+    public CompletableFuture<List<RecommendationResponse>> recommend(Long userId, MediaType type, String genre,
+                                                                      String status, Integer maxLength, boolean includeFinished,
+                                                                      boolean includeAdult) {
+        return ranking(userId).thenApply(result -> ranker.select(result, type, genre, status, maxLength, includeFinished, includeAdult));
     }
 
     private synchronized CompletableFuture<RecommendationRanker.Ranking> ranking(Long userId) {
@@ -108,6 +114,13 @@ public class RecommendationService {
             Entry removed = cache.remove(event.userId());
             if (removed != null) removed.result.completeExceptionally(new PendingException());
         }
+    }
+
+    @TransactionalEventListener
+    public synchronized void invalidateAdultClassification(CatalogAdultClassificationChanged event) {
+        var previous = List.copyOf(cache.values());
+        cache.clear();
+        previous.forEach(entry -> entry.result.completeExceptionally(new PendingException()));
     }
 
     public void dismiss(Long userId, Long mediaId) {

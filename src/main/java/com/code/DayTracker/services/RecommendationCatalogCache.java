@@ -20,6 +20,7 @@ public class RecommendationCatalogCache {
     private final Duration lifetime;
     private final int perFormat;
     private final AtomicLong catalogChanges = new AtomicLong();
+    private long snapshotVersion;
     private volatile Snapshot snapshot;
     private volatile Instant retryAt = Instant.MIN;
 
@@ -48,7 +49,7 @@ public class RecommendationCatalogCache {
                         .toList();
                 Map<Long, Candidate> byId = candidates.stream().collect(Collectors.toUnmodifiableMap(
                         candidate -> candidate.media().id(), Function.identity()));
-                snapshot = new Snapshot(current == null ? 1 : current.version() + 1, revision,
+                snapshot = new Snapshot(++snapshotVersion, revision,
                         Instant.now(), candidates, byId);
                 return snapshot;
             } catch (RuntimeException exception) {
@@ -82,6 +83,13 @@ public class RecommendationCatalogCache {
     @TransactionalEventListener(fallbackExecution = true)
     public void catalogImported(RecommendationCatalogChanged event) {
         catalogChanges.incrementAndGet();
+    }
+
+    @TransactionalEventListener
+    public synchronized void adultClassificationChanged(CatalogAdultClassificationChanged event) {
+        catalogChanges.incrementAndGet();
+        snapshot = null;
+        retryAt = Instant.MIN;
     }
 
     public record Candidate(CatalogMediaResponse media, Set<String> genres) {}

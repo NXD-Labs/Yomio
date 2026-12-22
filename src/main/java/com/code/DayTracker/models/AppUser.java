@@ -36,6 +36,9 @@ public class AppUser implements UserDetails {
     @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'USER'")
     private Role role = Role.USER;
 
+    @Column(nullable = false)
+    private boolean showAdultContent;
+
     private Instant policiesAcceptedAt;
 
     @Column(length = 20)
@@ -67,6 +70,12 @@ public class AppUser implements UserDetails {
     public void updateProfile(String username, String email) {
         this.username = username;
         this.email = email;
+    }
+
+    public boolean isShowAdultContent() { return showAdultContent; }
+
+    public void setShowAdultContent(boolean showAdultContent) {
+        this.showAdultContent = showAdultContent;
     }
 
     public void updatePassword(String encodedPassword) {

@@ -10,6 +10,7 @@ import com.code.DayTracker.repositories.TrackedItemRepository;
 import com.code.DayTracker.repositories.UserRepository;
 import com.code.DayTracker.repositories.CatalogMediaRepository;
 import com.code.DayTracker.models.CatalogMedia;
+import com.code.DayTracker.security.AdultContentAccess;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,19 +35,22 @@ public class TrackedItemService {
     public List<TrackedItemResponse> findAll(String username) {
         return trackedItemRepository.findAllByUserUsernameAndReadingStatusNotOrderByUpdatedAtDesc(username, ReadingStatus.PLAN_TO_READ)
                 .stream()
+                .filter(item -> AdultContentAccess.visible(item.getCatalogMedia()))
                 .map(TrackedItemResponse::from)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public TrackedItemResponse findById(Long id, String username) {
-        return TrackedItemResponse.from(findOwnedItem(id, username));
+        var item = findOwnedItem(id, username);
+        AdultContentAccess.requireVisible(item.getCatalogMedia());
+        return TrackedItemResponse.from(item);
     }
 
     @Transactional(readOnly = true)
     public List<TrackedItemResponse> findWishlist(String username) {
         return trackedItemRepository.findAllByUserUsernameAndReadingStatusOrderByUpdatedAtDesc(username, ReadingStatus.PLAN_TO_READ)
-                .stream().map(TrackedItemResponse::from).toList();
+                .stream().filter(item -> AdultContentAccess.visible(item.getCatalogMedia())).map(TrackedItemResponse::from).toList();
     }
 
     @Transactional
@@ -87,6 +91,7 @@ public class TrackedItemService {
         rejectWishlistStatus(request.readingStatus());
         TrackedItem item = findOwnedItem(id, username);
         CatalogMedia catalogMedia = request.catalogMediaId() == null ? item.getCatalogMedia() : resolveCatalogMedia(request.catalogMediaId());
+        AdultContentAccess.requireVisible(catalogMedia);
         Integer total = catalogMedia == null ? request.totalChapters()
                 : (catalogMedia.getType() == com.code.DayTracker.models.MediaType.ANIME
                 || catalogMedia.getType() == com.code.DayTracker.models.MediaType.MOVIE
@@ -141,6 +146,7 @@ public class TrackedItemService {
     @Transactional
     public TrackedItemResponse startWishlistItem(Long id, String username) {
         TrackedItem item = findOwnedWishlistItem(id, username);
+        AdultContentAccess.requireVisible(item.getCatalogMedia());
         item.update(
                 item.getTitle(), item.getType(), 0, item.getTotalChapters(), ReadingStatus.READING,
                 null, false, item.getNotes(), item.getCatalogMedia(), item.isFavorite()
@@ -191,6 +197,7 @@ public class TrackedItemService {
     private CatalogMedia resolveCatalogMedia(Long id) {
         if (id == null) return null;
         return catalogMediaRepository.findById(id)
+                .map(AdultContentAccess::requireVisible)
                 .orElseThrow(() -> new IllegalArgumentException("Catalog title not found"));
     }
 

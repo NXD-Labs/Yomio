@@ -47,8 +47,14 @@ public class RecommendationRanker {
 
     public List<RecommendationResponse> select(Ranking ranking, MediaType type, String genre, String status,
                                                Integer maxLength, boolean includeFinished) {
+        return select(ranking, type, genre, status, maxLength, includeFinished, false);
+    }
+
+    public List<RecommendationResponse> select(Ranking ranking, MediaType type, String genre, String status,
+                                               Integer maxLength, boolean includeFinished, boolean includeAdult) {
         String genreKey = genreKey(genre);
         return ranking.ranked().stream()
+                .filter(item -> includeAdult || !item.candidate().media().adultContent())
                 .filter(item -> eligible(ranking.profile(), item.candidate().media().id(), includeFinished))
                 .filter(item -> type == null || item.candidate().media().type() == type)
                 .filter(item -> genreKey.isEmpty() || item.candidate().genres().contains(genreKey))
@@ -77,6 +83,7 @@ public class RecommendationRanker {
             ReadingStatus status = signal.status() != null ? signal.status()
                     : signal.finished() ? ReadingStatus.COMPLETED : ReadingStatus.READING;
             if (signal.mediaId() != null) tracked.putIfAbsent(signal.mediaId(), status);
+            if (signal.adultContent()) continue;
             double weight = behaviorWeight(signal, status) * recency(signal.updatedAt(), now);
             Set<String> tags = genres(split(signal.genres()));
             if (weight > 0) {
@@ -93,7 +100,7 @@ public class RecommendationRanker {
         }
         for (Long id : data.dismissed()) {
             Candidate dismissed = catalog.byId().get(id);
-            if (dismissed != null) addWeight(negative, dismissed.genres(), 1.5);
+            if (dismissed != null && !dismissed.media().adultContent()) addWeight(negative, dismissed.genres(), 1.5);
         }
         List<Seed> strongestSeeds = seeds.stream().sorted(Comparator.comparingDouble(Seed::weight).reversed()
                 .thenComparing(Seed::id)).limit(12).toList();

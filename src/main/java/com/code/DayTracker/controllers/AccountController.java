@@ -1,6 +1,7 @@
 package com.code.DayTracker.controllers;
 
 import com.code.DayTracker.dto.AuthResponse;
+import com.code.DayTracker.dto.ContentPreferenceRequest;
 import com.code.DayTracker.dto.ProfileUpdateRequest;
 import com.code.DayTracker.services.AccountService;
 import jakarta.validation.Valid;
@@ -29,6 +30,11 @@ public class AccountController {
             Principal principal
     ) {
         return accountService.updateProfile(principal.getName(), request);
+    }
+
+    @PutMapping("/content-preferences")
+    public AuthResponse updateContentPreference(@Valid @RequestBody ContentPreferenceRequest request, Principal principal) {
+        return accountService.updateContentPreference(principal.getName(), request);
     }
 
     @DeleteMapping

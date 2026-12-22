@@ -12,6 +12,8 @@ import com.code.DayTracker.models.MediaType;
 import com.code.DayTracker.repositories.CatalogMediaRepository;
 import com.code.DayTracker.repositories.CatalogSubmissionRepository;
 import com.code.DayTracker.repositories.UserRepository;
+import com.code.DayTracker.security.AdultContentAccess;
+import org.springframework.security.access.AccessDeniedException;
 import java.net.URI;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,12 +41,14 @@ public class CatalogSubmissionService {
     public CatalogSubmissionResponse submit(String username, CatalogSubmissionRequest request) {
         var user = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         var details = normalize(request);
+        if (Boolean.TRUE.equals(details.adultContent()) && !AdultContentAccess.allowed()) throw new AccessDeniedException("Adult content is hidden");
         checkCatalog(details.title(), details.type());
         if (submissions.existsByTypeAndTitleIgnoreCaseAndReviewStatus(details.type(), details.title(), ReviewStatus.PENDING)) {
             throw new ConflictException("This title is already awaiting review");
         }
         var submission = new CatalogSubmission(user, details.title(), details.type(), details.description(), details.coverImage(),
                 details.referenceUrl(), details.status(), details.totalUnits(), details.latestReleasedUnit(), details.startYear());
+        submission.classifyAdultContent(Boolean.TRUE.equals(details.adultContent()));
         persistPending(submission);
         events.publishEvent(new CatalogSubmissionsChanged());
         return CatalogSubmissionResponse.from(submission);
@@ -56,6 +60,7 @@ public class CatalogSubmissionService {
         requirePending(submission);
         requireVersion(submission, version);
         var details = normalize(request);
+        if (Boolean.TRUE.equals(details.adultContent()) && !AdultContentAccess.allowed()) throw new AccessDeniedException("Adult content is hidden");
         checkCatalog(details.title(), details.type());
         if (submissions.existsByTypeAndTitleIgnoreCaseAndReviewStatusAndIdNot(
                 details.type(), details.title(), ReviewStatus.PENDING, id)) {
@@ -63,6 +68,7 @@ public class CatalogSubmissionService {
         }
         submission.updateDetails(details.title(), details.type(), details.description(), details.coverImage(),
                 details.referenceUrl(), details.status(), details.totalUnits(), details.latestReleasedUnit(), details.startYear());
+        submission.classifyAdultContent(Boolean.TRUE.equals(details.adultContent()));
         persistPending(submission);
         events.publishEvent(new CatalogSubmissionsChanged());
         return CatalogSubmissionResponse.from(submission);
@@ -70,26 +76,24 @@ public class CatalogSubmissionService {
 
     @Transactional(readOnly = true)
     public CatalogSubmissionPage mine(String username, int page, int size) {
-        return CatalogSubmissionPage.from(submissions.findByUserUsernameOrderByCreatedAtDescIdDesc(username, PageRequest.of(page, size)));
+        return mine(username, page, size, null, null, null);
     }
 
     @Transactional(readOnly = true)
     public CatalogSubmissionPage pending(int page, int size) {
-        return CatalogSubmissionPage.from(submissions.findByReviewStatusOrderByCreatedAtAscIdAsc(ReviewStatus.PENDING, PageRequest.of(page, size)));
+        return pending(page, size, null, null);
     }
 
     @Transactional(readOnly = true)
     public CatalogSubmissionPage mine(String username, int page, int size, String query, MediaType type, ReviewStatus status) {
-        if ((query == null || query.isBlank()) && type == null && status == null) return mine(username, page, size);
         return CatalogSubmissionPage.from(submissions.search(username, query, type, status,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))));
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")), AdultContentAccess.allowed()));
     }
 
     @Transactional(readOnly = true)
     public CatalogSubmissionPage pending(int page, int size, String query, MediaType type) {
-        if ((query == null || query.isBlank()) && type == null) return pending(page, size);
         return CatalogSubmissionPage.from(submissions.search(null, query, type, ReviewStatus.PENDING,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt", "id"))));
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt", "id")), AdultContentAccess.allowed()));
     }
 
     @Transactional(readOnly = true)
@@ -125,6 +129,7 @@ public class CatalogSubmissionService {
                     submission.getCoverImage(), null, submission.getStatus(), video ? submission.getTotalUnits() : null,
                     video ? null : submission.getTotalUnits(), null, null, 0, null,
                     submission.getStartYear(), null, null, null, "COMMUNITY", null);
+            media.classifyAdultContent(submission.isAdultContent());
             media.updateReleaseProgress(submission.getLatestReleasedUnit(), null);
             media.attributeTo(submission.getUser());
             media = catalog.save(media);
@@ -138,6 +143,7 @@ public class CatalogSubmissionService {
 
     private CatalogSubmission findForReview(Long id) {
         return submissions.findForReview(id)
+                .filter(submission -> !submission.isAdultContent() || AdultContentAccess.allowed())
                 .orElseThrow(() -> new ResourceNotFoundException("Catalog submission not found"));
     }
 
@@ -163,7 +169,7 @@ public class CatalogSubmissionService {
             throw new IllegalArgumentException("Published units cannot exceed the total");
         }
         return new CatalogSubmissionRequest(title, request.type(), request.description().strip(), cover,
-                reference, request.status(), total, latest, request.startYear());
+                reference, request.status(), total, latest, request.startYear(), request.adultContent());
     }
 
     private void persistPending(CatalogSubmission submission) {

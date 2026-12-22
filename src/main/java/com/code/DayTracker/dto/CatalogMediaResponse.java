@@ -32,7 +32,8 @@ public record CatalogMediaResponse(
         Instant lastSyncedAt,
         Integer latestReleasedUnit,
         Instant nextReleaseAt,
-        String addedBy
+        String addedBy,
+        boolean adultContent
 ) {
     public static CatalogMediaResponse from(CatalogMedia media) {
         return new CatalogMediaResponse(
@@ -62,7 +63,8 @@ public record CatalogMediaResponse(
                 media.getLastSyncedAt(),
                 media.getLatestReleasedUnit(),
                 media.getNextReleaseAt(),
-                media.getAddedBy() == null ? null : media.getAddedBy().getUsername()
+                media.getAddedBy() == null ? null : media.getAddedBy().getUsername(),
+                media.isAdultContent()
         );
     }
 

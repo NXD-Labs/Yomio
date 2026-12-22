@@ -1,6 +1,7 @@
 package com.code.DayTracker.services;
 
 import com.code.DayTracker.dto.AuthResponse;
+import com.code.DayTracker.dto.ContentPreferenceRequest;
 import com.code.DayTracker.dto.ProfileUpdateRequest;
 import com.code.DayTracker.dto.UserResponse;
 import com.code.DayTracker.models.AppUser;
@@ -41,6 +42,22 @@ public class AccountService {
         user.updateProfile(username, email);
         AppUser saved = userRepository.save(user);
         return new AuthResponse(jwtService.generateToken(saved), UserResponse.from(saved));
+    }
+
+    @Transactional
+    public AuthResponse updateContentPreference(String currentUsername, ContentPreferenceRequest request) {
+        AppUser user = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        boolean enabled = Boolean.TRUE.equals(request.showAdultContent());
+        if (enabled && !Boolean.TRUE.equals(request.adultConfirmed())) {
+            throw new IllegalArgumentException("Confirm that you are at least 18 years old");
+        }
+        if (user.isShowAdultContent() != enabled) {
+            user.setShowAdultContent(enabled);
+            userRepository.save(user);
+            events.publishEvent(new RecommendationProfileChanged(user.getId()));
+        }
+        return new AuthResponse(jwtService.generateToken(user), UserResponse.from(user));
     }
 
     @Transactional

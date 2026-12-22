@@ -65,6 +65,7 @@ export function AuthProvider({ children }) {
     const invalidate = () => clearSession("invalid");
     const syncLogout = (event) => {
       if (event.key === TOKEN_KEY && !event.newValue) clearSession("other-tab");
+      else if (event.key === USER_KEY && event.newValue) setSession(storedSession());
     };
     window.addEventListener("yomio:session-invalid", invalidate);
     window.addEventListener("storage", syncLogout);
@@ -96,6 +97,15 @@ export function AuthProvider({ children }) {
     const data = await apiRequest("/api/account/profile", {
       method: "PUT",
       body: JSON.stringify(payload)
+    }, session.token);
+    persistSession(data);
+    return data.user;
+  }
+
+  async function updateContentPreference(showAdultContent, adultConfirmed = false) {
+    const data = await apiRequest("/api/account/content-preferences", {
+      method: "PUT",
+      body: JSON.stringify({ showAdultContent, adultConfirmed })
     }, session.token);
     persistSession(data);
     return data.user;
@@ -137,6 +147,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     updateProfile,
+    updateContentPreference,
     deleteAccount,
     logout,
     refreshSession

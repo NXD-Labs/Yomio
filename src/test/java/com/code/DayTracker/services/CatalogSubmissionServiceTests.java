@@ -159,10 +159,11 @@ class CatalogSubmissionServiceTests {
 
     @Test
     void historyIsFilteredByAuthenticatedOwner() {
-        when(submissions.findByUserUsernameOrderByCreatedAtDescIdDesc("reader", PageRequest.of(0, 10)))
+        var page = PageRequest.of(0, 10, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt", "id"));
+        when(submissions.search("reader", null, null, null, page, false))
                 .thenReturn(Page.empty());
         service.mine("reader", 0, 10);
-        verify(submissions).findByUserUsernameOrderByCreatedAtDescIdDesc("reader", PageRequest.of(0, 10));
+        verify(submissions).search("reader", null, null, null, page, false);
     }
 
     private CatalogSubmission pending() {

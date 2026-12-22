@@ -30,8 +30,14 @@ public interface CatalogSubmissionRepository extends JpaRepository<CatalogSubmis
     Page<CatalogSubmission> findAll(Specification<CatalogSubmission> specification, Pageable pageable);
 
     default Page<CatalogSubmission> search(String owner, String query, MediaType type, ReviewStatus status, Pageable pageable) {
+        return search(owner, query, type, status, pageable, false);
+    }
+
+    default Page<CatalogSubmission> search(String owner, String query, MediaType type, ReviewStatus status,
+                                          Pageable pageable, boolean includeAdult) {
         Specification<CatalogSubmission> specification = (submission, criteria, builder) -> {
             List<Predicate> filters = new ArrayList<>();
+            if (!includeAdult) filters.add(builder.isFalse(submission.get("adultContent")));
             if (owner != null) {
                 filters.add(builder.equal(submission.get("user").get("username"), owner));
             }

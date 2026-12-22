@@ -1,6 +1,7 @@
-import { AlertTriangle, KeyRound, Mail, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { AlertTriangle, EyeOff, KeyRound, Mail, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../services/api";
 import "./AccountSettingsModal.css";
@@ -9,11 +10,15 @@ export function AccountSettingsModal({ open, onClose }) {
   const modalRef = useRef(null);
   const returnFocusRef = useRef(null);
   const { t } = useTranslation();
-  const { user, token, updateProfile, deleteAccount } = useAuth();
+  const { user, token, updateProfile, updateContentPreference, deleteAccount } = useAuth();
   const [form, setForm] = useState({ username: "", email: "" });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [adultConfirmationOpen, setAdultConfirmationOpen] = useState(false);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [adultSaving, setAdultSaving] = useState(false);
+  const [adultError, setAdultError] = useState("");
   const [resetState, setResetState] = useState("idle");
   const [mfaSetupOpen, setMfaSetupOpen] = useState(false);
   const [deleteStep, setDeleteStep] = useState(0);
@@ -26,6 +31,9 @@ export function AccountSettingsModal({ open, onClose }) {
     setForm({ username: user.username, email: user.email });
     setMessage("");
     setError("");
+    setAdultConfirmationOpen(false);
+    setAdultConfirmed(false);
+    setAdultError("");
     setResetState((state) => state === "pending" ? state : "idle");
     setMfaSetupOpen(false);
     setDeleteStep(0);
@@ -93,6 +101,29 @@ export function AccountSettingsModal({ open, onClose }) {
     }
   }
 
+  async function saveAdultPreference(enabled) {
+    setAdultSaving(true);
+    setAdultError("");
+    try {
+      await updateContentPreference(enabled, enabled && adultConfirmed);
+      setAdultConfirmationOpen(false);
+      setAdultConfirmed(false);
+    } catch (requestError) {
+      setAdultError(requestError.message);
+    } finally {
+      setAdultSaving(false);
+    }
+  }
+
+  function toggleAdultPreference() {
+    if (user.showAdultContent) saveAdultPreference(false);
+    else {
+      setAdultConfirmationOpen(true);
+      setAdultConfirmed(false);
+      setAdultError("");
+    }
+  }
+
   async function requestPasswordChange() {
     if (resetState === "pending" || resetState === "accepted") return;
     setResetState("pending");
@@ -144,6 +175,30 @@ export function AccountSettingsModal({ open, onClose }) {
             <button className="primary account-save" type="submit" disabled={saving}>
               <Save size={17} /> {saving ? t("account.saving") : t("account.saveProfile")}
             </button>
+          </section>
+
+          <section className="account-section">
+            <div className="account-section-heading">
+              <EyeOff size={19} aria-hidden="true" />
+              <div><h3>{t("account.contentTitle")}</h3><p id="adult-content-description">{t("account.contentDescription")}</p></div>
+            </div>
+            <button type="button" className="account-content-switch" role="switch"
+              aria-checked={Boolean(user.showAdultContent)} aria-describedby="adult-content-description"
+              disabled={adultSaving} onClick={toggleAdultPreference}>
+              <span>{t("account.showAdultContent")}</span>
+              <span className="account-switch-track" aria-hidden="true" />
+            </button>
+            {adultConfirmationOpen && !user.showAdultContent && <div className="account-adult-confirm">
+              <p>{t("account.adultConfirmationDescription")}</p>
+              <p><Link to="/terms" target="_blank" rel="noopener noreferrer">{t("auth.termsConditions")}</Link>{" · "}<Link to="/privacy" target="_blank" rel="noopener noreferrer">{t("auth.privacyPolicy")}</Link></p>
+              <label className="account-checkbox"><input type="checkbox" checked={adultConfirmed}
+                disabled={adultSaving} onChange={event => setAdultConfirmed(event.target.checked)} />{t("account.adultConfirmation")}</label>
+              <div className="account-delete-actions">
+                <button className="ghost" type="button" disabled={adultSaving} onClick={() => { setAdultConfirmationOpen(false); setAdultConfirmed(false); }}>{t("common.cancel")}</button>
+                <button className="primary" type="button" disabled={!adultConfirmed || adultSaving} onClick={() => saveAdultPreference(true)}>{t("account.enableAdultContent")}</button>
+              </div>
+            </div>}
+            {adultError && <p className="account-feedback error" role="alert">{adultError}</p>}
           </section>
 
           <section className="account-section">

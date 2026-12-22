@@ -14,7 +14,8 @@ public interface TrackedItemRepository extends JpaRepository<TrackedItem, Long> 
 
     @Query("""
             select new com.code.DayTracker.dto.RecommendationSignal(m.id, t.title, t.type, m.genres,
-                t.readingStatus, t.finished, t.score, t.favorite, t.currentChapter, t.totalChapters, t.updatedAt)
+                t.readingStatus, t.finished, t.score, t.favorite, t.currentChapter, t.totalChapters, t.updatedAt,
+                case when m.id is null or m.adultContent = false then false else true end)
             from TrackedItem t left join t.catalogMedia m
             where t.user.id = :userId order by t.updatedAt desc
             """)

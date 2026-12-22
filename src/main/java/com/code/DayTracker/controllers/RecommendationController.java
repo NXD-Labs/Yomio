@@ -42,7 +42,11 @@ public class RecommendationController {
         Long userId = owner(auth);
         var response = new DeferredResult<ResponseEntity<List<RecommendationResponse>>>(10_000L);
         response.onTimeout(() -> response.setResult(pending()));
-        service.recommend(userId, type, genre, status, maxLength, includeFinished).whenComplete((items, error) -> {
+        boolean includeAdult = auth.getPrincipal() instanceof AppUser user && user.isShowAdultContent();
+        var recommendations = includeAdult
+                ? service.recommend(userId, type, genre, status, maxLength, includeFinished, true)
+                : service.recommend(userId, type, genre, status, maxLength, includeFinished);
+        recommendations.whenComplete((items, error) -> {
             if (error == null) {
                 response.setResult(ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "private, no-store").body(items));
             } else {

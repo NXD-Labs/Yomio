@@ -10,6 +10,7 @@ import com.code.DayTracker.models.MediaType;
 import com.code.DayTracker.models.ReadingStatus;
 import com.code.DayTracker.repositories.CatalogChapterReleaseRepository;
 import com.code.DayTracker.repositories.CatalogMediaRepository;
+import com.code.DayTracker.security.AdultContentAccess;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
@@ -79,6 +80,7 @@ public class ReleaseCalendarService {
 
     @Transactional(readOnly = true)
     public List<ReleaseEventResponse> confirmedChapters(Long mediaId) {
+        catalog.findById(mediaId).map(AdultContentAccess::requireVisible).orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
         return chapters.findAllByCatalogMedia_IdOrderByChapterAsc(mediaId).stream()
                 .map(chapter -> new ReleaseEventResponse(chapter.getCatalogMediaId(), chapter.getChapter().stripTrailingZeros().toPlainString(),
                         chapter.getReleaseAt(), chapter.getSourceUrl())).toList();
@@ -86,7 +88,7 @@ public class ReleaseCalendarService {
 
     @Transactional
     public void confirmChapter(Long mediaId, ChapterReleaseRequest request) {
-        var media = catalog.findById(mediaId).orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
+        var media = catalog.findById(mediaId).map(AdultContentAccess::requireVisible).orElseThrow(() -> new ResourceNotFoundException("Catalog title not found"));
         if (media.getType() != MediaType.MANGA && media.getType() != MediaType.MANHWA) {
             throw new IllegalArgumentException("Only manga and manhwa chapters can be confirmed manually");
         }

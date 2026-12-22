@@ -4,7 +4,7 @@ export const TYPES = ["ANIME", "MOVIE", "MANGA", "MANHWA"];
 const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
 export const emptyForm = type => ({
   title: "", type, description: "", coverImage: "", referenceUrl: "", status: "FINISHED",
-  totalUnits: "", latestReleasedUnit: "", startYear: ""
+  totalUnits: "", latestReleasedUnit: "", startYear: "", adultContent: false
 });
 const numberOrNull = value => value === "" ? null : Number(value);
 
@@ -13,7 +13,7 @@ export function submissionFormFrom(item) {
     title: item.title, type: item.type, description: item.description,
     coverImage: item.coverImage ?? "", referenceUrl: item.referenceUrl ?? "", status: item.status,
     totalUnits: item.totalUnits ?? "", latestReleasedUnit: item.latestReleasedUnit ?? "",
-    startYear: item.startYear ?? ""
+    startYear: item.startYear ?? "", adultContent: Boolean(item.adultContent)
   };
 }
 
@@ -41,6 +41,7 @@ export function CatalogSubmissionFields({ form, field }) {
         {TYPES.map(type => <option key={type} value={type}>{t(`common.${type.toLowerCase()}`)}</option>)}
       </select></label>
     </div>
+    <label className="submission-adult-checkbox"><input type="checkbox" checked={Boolean(form.adultContent)} onChange={event => field("adultContent", event.target.checked)} />{t("submissions.adultContent")}</label>
     <label>{t("submissions.synopsis")}<textarea required rows={5} maxLength={4000} value={form.description} onChange={event => field("description", event.target.value)} /></label>
     <div className="grid-2">
       <label>{t("catalog.filterStatus")}<select value={form.status} onChange={event => field("status", event.target.value)}>
