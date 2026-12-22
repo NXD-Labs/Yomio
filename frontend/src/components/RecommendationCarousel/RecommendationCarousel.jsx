@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Pause, Play } from "lucide-react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useTranslation } from "react-i18next";
+import { visiblePages } from "../CatalogPagination/CatalogPagination";
 import { RecommendationList } from "../RecommendationList/RecommendationList";
 import "./RecommendationCarousel.css";
 
@@ -20,8 +21,9 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const dragPreviewRef = useRef(null);
   const dragAnimationRef = useRef(null);
   const suppressClickRef = useRef(false);
-  const positionPointerRef = useRef(false);
+
   const [page, setPage] = useState(0);
+  const [positionDraft, setPositionDraft] = useState(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -74,12 +76,18 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     navigateTo(start + direction, direction);
   }
 
-  function selectPosition(event) {
-    const target = Number(event.target.value);
+  function selectPosition(target) {
     const start = transitionRef.current?.toPage ?? pageRef.current;
     const forwardDistance = normalizePage(target - start);
     navigateTo(target, forwardDistance <= pages.length / 2 ? 1 : -1);
-    if (positionPointerRef.current) event.currentTarget.blur();
+  }
+
+  function submitPosition(event) {
+    event.preventDefault();
+    const target = Number(new FormData(event.currentTarget).get("position")) - 1;
+    if (!Number.isInteger(target) || target < 0 || target >= pages.length) return;
+    setPositionDraft(null);
+    selectPosition(target);
   }
 
   function finishTransition(current, commit = true) {
@@ -343,6 +351,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const visiblePage = pages[page] ?? pages[0];
   const outgoingPage = transition ? pages[transition.fromPage] : visiblePage;
   const incomingPage = transition ? pages[transition.toPage] : null;
+  const activePage = transition && !transition.interactive ? transition.toPage : page;
+  const pagerCenter = Math.min(Math.max(activePage, 2), Math.max(0, pages.length - 3));
+  const numberedPages = advanceByOne ? visiblePages(pagerCenter, pages.length, 2) : [];
+  const hasEdges = advanceByOne && pages.length > 1;
 
   return (
     <div
@@ -353,26 +365,31 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onFocusCapture={event => setFocused(event.target.matches(":focus-visible") || Boolean(event.target.closest("dialog[open]")))}
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
-      <div
-        className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
-        aria-live={rotating ? "off" : "polite"}
-        aria-atomic="true"
-        onPointerDown={beginSwipe}
-        onPointerMove={trackSwipe}
-        onPointerUp={endSwipe}
-        onPointerCancel={cancelSwipe}
-        onLostPointerCapture={event => { if (swipeRef.current?.id === event.pointerId) cancelSwipe(); }}
-        onDragStart={event => { if (pages.length > 1 && !event.target.closest("dialog")) event.preventDefault(); }}
-        onClickCapture={suppressSwipeClick}
-      >
-        <div className="home-carousel-slide" data-carousel-layer="outgoing" aria-hidden={Boolean(transition && !transition.interactive)} inert={Boolean(transition && !transition.interactive)}>
-          <RecommendationList recommendations={outgoingPage} onSelect={onSelect} onDismiss={onDismiss} />
-        </div>
-        {incomingPage && (
-          <div className="home-carousel-slide home-carousel-slide-incoming" data-carousel-layer="incoming" aria-hidden={Boolean(transition?.interactive)} inert={Boolean(transition?.interactive)}>
-            <RecommendationList recommendations={incomingPage} onSelect={onSelect} onDismiss={onDismiss} />
+      <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}`}>
+        {hasEdges && <div className="home-carousel-edge home-carousel-edge-left" aria-hidden="true"><span className="skeleton-bone" /></div>}
+        <div
+          className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
+          aria-live={rotating ? "off" : "polite"}
+          aria-atomic="true"
+          onPointerDown={beginSwipe}
+          onPointerMove={trackSwipe}
+          onPointerUp={endSwipe}
+          onPointerCancel={cancelSwipe}
+          onLostPointerCapture={event => { if (swipeRef.current?.id === event.pointerId) cancelSwipe(); }}
+          onDragStart={event => { if (pages.length > 1 && !event.target.closest("dialog")) event.preventDefault(); }}
+          onClickCapture={suppressSwipeClick}
+        >
+          <div className="home-carousel-slide" data-carousel-layer="outgoing" aria-hidden={Boolean(transition && !transition.interactive)} inert={Boolean(transition && !transition.interactive)}>
+            <RecommendationList recommendations={outgoingPage} onSelect={onSelect} onDismiss={onDismiss} />
           </div>
-        )}
+          {incomingPage && (
+            <div className="home-carousel-slide home-carousel-slide-incoming" data-carousel-layer="incoming" aria-hidden={Boolean(transition?.interactive)} inert={Boolean(transition?.interactive)}>
+              <RecommendationList recommendations={incomingPage} onSelect={onSelect} onDismiss={onDismiss} />
+            </div>
+          )}
+        </div>
+
+        {hasEdges && <div className="home-carousel-edge home-carousel-edge-right" aria-hidden="true"><span className="skeleton-bone" /></div>}
       </div>
 
       {pages.length > 1 && (
@@ -380,30 +397,28 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           {autoPlay && !reducedMotion && <button type="button" className="home-carousel-playback" onClick={() => setPaused(value => !value)} aria-label={t(paused ? "home.resumeRecommendations" : "home.pauseRecommendations")}>
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </button>}
-          {advanceByOne && <button type="button" onClick={() => navigateTo(0, pageRef.current === pages.length - 1 ? 1 : -1)} disabled={page === 0 && !transition} aria-label={t("home.firstRecommendation")} title={t("home.firstRecommendation")}>
+          {advanceByOne && <button type="button" onClick={() => selectPosition(0)} disabled={page === 0 && !transition} aria-label={t("home.firstRecommendation")} title={t("home.firstRecommendation")}>
             <ChevronsLeft size={18} />
           </button>}
           <button type="button" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendations")}>
             <ChevronLeft size={18} />
           </button>
           {advanceByOne ? (
-            <div className="home-carousel-page home-carousel-position-control">
-              <select
-                className="home-carousel-position"
-                aria-label={t("home.selectRecommendationPosition")}
-                value={transition && !transition.interactive ? transition.toPage : page}
-                onFocus={() => setFocused(true)}
-                onPointerDown={() => { positionPointerRef.current = true; }}
-                onKeyDown={() => { positionPointerRef.current = false; }}
-                onBlur={() => { positionPointerRef.current = false; }}
-                onChange={selectPosition}
-              >
-                {pages.map((_, index) => (
-                  <option key={index} value={index}>
-                    {t("home.recommendationPosition", { current: index + 1, total: pages.length })}
-                  </option>
-                ))}
-              </select>
+            <div className="home-carousel-page-buttons" role="group" aria-label={t("home.selectRecommendationPosition")}>
+              {numberedPages.map((item, index) => {
+                if (item === "ellipsis") {
+                  const before = numberedPages[index - 1];
+                  const after = numberedPages[index + 1];
+                  const target = after <= activePage ? Math.max(before + 1, after - 5) : Math.min(after - 1, before + 5);
+                  return <button type="button" className="home-carousel-ellipsis" key={`ellipsis-${index}`} onClick={() => selectPosition(target)} aria-label={t("home.goToRecommendationPosition", { position: target + 1 })}>…</button>;
+                }
+                const distant = Math.abs(item - activePage) > 1 && item !== 0 && item !== pages.length - 1;
+                return (
+                  <button type="button" className={`${item === activePage ? "active" : ""}${distant ? " is-distant" : ""}`} key={item} onClick={() => selectPosition(item)} aria-current={item === activePage ? "page" : undefined} aria-label={t("home.goToRecommendationPosition", { position: item + 1 })}>
+                    {item + 1}
+                  </button>
+                );
+              })}
             </div>
           ) : pages.length <= 5 ? <div className="home-carousel-dots">
             {pages.map((_, index) => (
@@ -420,6 +435,33 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           <button type="button" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendations")}>
             <ChevronRight size={18} />
           </button>
+          {advanceByOne && <button type="button" onClick={() => selectPosition(pages.length - 1)} disabled={page === pages.length - 1 && !transition} aria-label={t("home.lastRecommendation")} title={t("home.lastRecommendation")}>
+            <ChevronsRight size={18} />
+          </button>}
+          {advanceByOne && (
+            <form className="home-carousel-position-control" onSubmit={submitPosition}>
+              <label>
+                {t("home.positionLabel")}
+                <input
+                  className="home-carousel-position"
+                  name="position"
+                  type="number"
+                  min={1}
+                  max={pages.length}
+                  step={1}
+                  required
+                  inputMode="numeric"
+                  value={positionDraft ?? activePage + 1}
+                  aria-label={t("home.selectRecommendationPosition")}
+                  onFocus={() => setFocused(true)}
+                  onChange={event => setPositionDraft(event.target.value)}
+                  onBlur={event => { if (!event.currentTarget.form?.contains(event.relatedTarget)) setPositionDraft(null); }}
+                />
+              </label>
+              <span>{t("home.positionTotal", { total: pages.length })}</span>
+              <button type="submit" className="home-carousel-go">{t("home.goToPosition")}</button>
+            </form>
+          )}
         </div>
       )}
     </div>

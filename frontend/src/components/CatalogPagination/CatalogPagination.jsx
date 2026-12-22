@@ -40,9 +40,10 @@ export function CatalogPagination({ page, size, sizeOptions, totalItems, totalPa
   );
 }
 
-function visiblePages(current, total) {
+export function visiblePages(current, total, neighbors = 1) {
   if (total <= 7) return Array.from({ length: total }, (_, index) => index);
-  const values = new Set([0, total - 1, current - 1, current, current + 1]);
+  const nearby = Array.from({ length: neighbors * 2 + 1 }, (_, index) => current + index - neighbors);
+  const values = new Set([0, total - 1, ...nearby]);
   const sorted = [...values].filter((value) => value >= 0 && value < total).sort((a, b) => a - b);
   const result = [];
   sorted.forEach((value, index) => {

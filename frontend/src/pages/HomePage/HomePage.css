@@ -53,16 +53,51 @@
   justify-content: center;
   gap: 12px;
 }
-.home-recommendations-panel .home-carousel-controls > button { width: 40px; height: 40px; }
-.home-recommendations-panel .home-carousel-page { color: var(--color-text-secondary); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.home-recommendations-panel .home-carousel-position-control { min-width: 0; max-width: 100%; }
-.home-recommendations-panel .home-carousel-position {
-  width: auto;
-  max-width: 100%;
-  min-height: 40px;
-  padding-inline: 10px 24px;
-  cursor: pointer;
+.home-recommendations-panel .home-carousel-controls { gap: 6px; }
+.home-recommendations-panel .home-carousel-controls > button,
+.home-carousel-page-buttons button,
+.home-carousel-go {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  color: var(--color-ink);
+  background: var(--color-surface-soft);
   font-variant-numeric: tabular-nums;
+}
+.home-recommendations-panel .home-carousel-controls > button { width: 40px; }
+.home-recommendations-panel .home-carousel-controls button:hover:not(:disabled),
+.home-recommendations-panel .home-carousel-controls button:focus-visible:not(:disabled),
+.home-carousel-page-buttons button.active {
+  color: var(--color-on-primary);
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+}
+.home-carousel-page-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-width: 0; }
+.home-carousel-page-buttons .home-carousel-ellipsis { min-width: 30px; border-color: transparent; background: transparent; }
+.home-carousel-position-control { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; color: var(--color-text-secondary); font-size: .85rem; }
+.home-carousel-position-control label { display: flex; align-items: center; gap: 6px; }
+.home-carousel-position {
+  width: 62px;
+  height: 40px;
+  padding: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.home-carousel-position::-webkit-inner-spin-button,
+.home-carousel-position::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.home-carousel-stage .home-carousel-edge { display: none; }
+@container home (min-width: 63rem) {
+  .home-carousel-stage.has-edges { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 922px) minmax(0, 1fr); align-items: stretch; gap: 12px; }
+  .home-carousel-stage.has-edges .home-carousel-viewport { width: 100%; min-width: 0; }
+  .home-carousel-stage.has-edges .home-carousel-edge { display: block; min-width: 0; width: 100%; max-width: 220px; margin-block: 3px; border-radius: 10px; overflow: hidden; opacity: .65; pointer-events: none; }
+  .home-carousel-edge .skeleton-bone { height: 100%; width: 100%; border-radius: 10px; }
+  .home-carousel-edge-left { justify-self: end; mask-image: linear-gradient(to right, transparent, #000 65%); }
+  .home-carousel-edge-right { justify-self: start; mask-image: linear-gradient(to left, transparent, #000 65%); }
 }
 .home-recommendations-link, .home-calendar-link { min-height: 36px; padding-inline: 11px; }
 .home-calendar-panel .release-calendar-panel { box-shadow: none; }
@@ -88,5 +123,9 @@
 
 @container home (max-width: 27rem) {
   .home-recommendations-panel .home-carousel-controls { gap: 6px; }
-  .home-recommendations-panel .home-carousel-position-control { order: 1; flex-basis: 100%; text-align: center; }
+  .home-carousel-page-buttons { order: 1; flex-basis: 100%; }
+  .home-carousel-page-buttons .is-distant { display: none; }
+  .home-carousel-page-buttons button { min-width: 32px; padding-inline: 5px; }
+  .home-carousel-page-buttons .home-carousel-ellipsis { min-width: 24px; }
+  .home-carousel-position-control { order: 2; flex-basis: 100%; }
 }
