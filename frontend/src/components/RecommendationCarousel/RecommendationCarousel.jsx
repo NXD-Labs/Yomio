@@ -20,6 +20,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const dragPreviewRef = useRef(null);
   const dragAnimationRef = useRef(null);
   const suppressClickRef = useRef(false);
+  const positionPointerRef = useRef(false);
   const [page, setPage] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -71,6 +72,14 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   function stepPage(direction) {
     const start = advanceByOne ? (transitionRef.current?.toPage ?? pageRef.current) : requestedPageRef.current;
     navigateTo(start + direction, direction);
+  }
+
+  function selectPosition(event) {
+    const target = Number(event.target.value);
+    const start = transitionRef.current?.toPage ?? pageRef.current;
+    const forwardDistance = normalizePage(target - start);
+    navigateTo(target, forwardDistance <= pages.length / 2 ? 1 : -1);
+    if (positionPointerRef.current) event.currentTarget.blur();
   }
 
   function finishTransition(current, commit = true) {
@@ -377,7 +386,26 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           <button type="button" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendations")}>
             <ChevronLeft size={18} />
           </button>
-          {!advanceByOne && pages.length <= 5 ? <div className="home-carousel-dots">
+          {advanceByOne ? (
+            <div className="home-carousel-page home-carousel-position-control">
+              <select
+                className="home-carousel-position"
+                aria-label={t("home.selectRecommendationPosition")}
+                value={transition && !transition.interactive ? transition.toPage : page}
+                onFocus={() => setFocused(true)}
+                onPointerDown={() => { positionPointerRef.current = true; }}
+                onKeyDown={() => { positionPointerRef.current = false; }}
+                onBlur={() => { positionPointerRef.current = false; }}
+                onChange={selectPosition}
+              >
+                {pages.map((_, index) => (
+                  <option key={index} value={index}>
+                    {t("home.recommendationPosition", { current: index + 1, total: pages.length })}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : pages.length <= 5 ? <div className="home-carousel-dots">
             {pages.map((_, index) => (
               <button
                 type="button"
@@ -388,7 +416,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
                 aria-current={index === requestedPageRef.current ? "page" : undefined}
               />
             ))}
-          </div> : <span className="home-carousel-page" aria-live={rotating ? "off" : "polite"}>{t(advanceByOne ? "home.recommendationPosition" : "home.recommendationPage", { current: page + 1, total: pages.length })}</span>}
+          </div> : <span className="home-carousel-page" aria-live={rotating ? "off" : "polite"}>{t("home.recommendationPage", { current: page + 1, total: pages.length })}</span>}
           <button type="button" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendations")}>
             <ChevronRight size={18} />
           </button>

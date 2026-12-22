@@ -196,6 +196,7 @@ export const resources = {
         goToRecommendationPage: "Ir al grupo {{page}} de recomendaciones",
         recommendationPage: "Grupo {{current}} de {{total}}",
         recommendationPosition: "Posición {{current}} de {{total}}",
+        selectRecommendationPosition: "Seleccionar posición de recomendaciones",
         firstRecommendation: "Volver a la primera recomendación",
         pauseRecommendations: "Pausar recomendaciones automáticas",
         resumeRecommendations: "Reanudar recomendaciones automáticas"
@@ -823,6 +824,7 @@ export const resources = {
         goToRecommendationPage: "Go to recommendation group {{page}}",
         recommendationPage: "Group {{current}} of {{total}}",
         recommendationPosition: "Position {{current}} of {{total}}",
+        selectRecommendationPosition: "Select recommendation position",
         firstRecommendation: "Return to the first recommendation",
         pauseRecommendations: "Pause automatic recommendations",
         resumeRecommendations: "Resume automatic recommendations"
