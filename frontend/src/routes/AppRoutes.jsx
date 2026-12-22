@@ -25,7 +25,7 @@ import { ContactPage } from "../pages/ContactPage/ContactPage";
 
 function RootPage() {
   const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <AppLayout><HomePage /></AppLayout> : <LandingPage />;
+  return isAuthenticated ? <AppLayout>{({ openAccountSettings }) => <HomePage openAccountSettings={openAccountSettings} />}</AppLayout> : <LandingPage />;
 }
 
 export function AppRoutes() {

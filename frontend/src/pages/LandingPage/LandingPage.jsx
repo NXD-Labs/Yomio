@@ -9,13 +9,15 @@ import {
   Check,
   Clipboard,
   Film,
+  FilePlus2,
   MapPin,
   MonitorPlay,
   Pause,
   Play,
   Search,
   Share2,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { publicPath } from "../../lib/publicPath";
@@ -236,7 +238,7 @@ export function LandingPage() {
           <Link className="landing-brand" to="/" aria-label="Yomio, inicio"><img src={publicPath("yomio-logo-fondo-oscuro.png")} alt="Yomio" /></Link>
           <nav aria-label="Navegación pública">
             <a href="#como-funciona">Cómo funciona</a>
-            <a href="#casos">Casos</a>
+            <a href="#funciones">Funciones</a>
             <a href="#faq">Preguntas</a>
             <a href="#agradecimientos">Agradecimientos</a>
           </nav>
@@ -256,7 +258,7 @@ export function LandingPage() {
         <div className="landing-hero-inner">
           <div className="landing-hero-copy">
             <h1 id="landing-title">Retoma cada historia en el punto exacto.</h1>
-            <p>Tu biblioteca recuerda el progreso y mantiene el futuro protegido.</p>
+            <p>Organiza anime, manga, manhwa y películas, consulta las próximas publicaciones y descubre tu siguiente historia sin perder tu progreso.</p>
             <div className="landing-hero-actions" ref={primaryCtaRef}>
               <Link className="landing-primary" to="/auth">Crear mi biblioteca <ArrowRight size={20} /></Link>
               <a className="landing-secondary" href="#como-funciona">Ver cómo funciona</a>
@@ -291,8 +293,8 @@ export function LandingPage() {
         <dl>
           <div><dt>¿Cuánto cuesta?</dt><dd>La cuenta actual es gratuita.</dd></div>
           <div><dt>¿Qué organiza?</dt><dd>Anime, películas, manga y manhwa.</dd></div>
-          <div><dt>¿Inventa fechas?</dt><dd>No. Solo muestra publicaciones confirmadas.</dd></div>
-          <div><dt>¿Puedo borrar mis datos?</dt><dd>Sí, desde los ajustes de la cuenta.</dd></div>
+          <div><dt>¿Cuándo sale el próximo capítulo?</dt><dd>Consulta las fechas anunciadas por las fuentes disponibles.</dd></div>
+          <div><dt>¿Qué contenido veré?</dt><dd>El contenido exclusivo para adultos está oculto por defecto.</dd></div>
         </dl>
       </section>
 
@@ -321,6 +323,27 @@ export function LandingPage() {
         </div>
       </section>
 
+      <section className="landing-section landing-features" id="funciones" aria-labelledby="features-title">
+        <header className="landing-cinematic-reveal">
+          <h2 id="features-title">Tu biblioteca, bajo tu control</h2>
+          <p>Descubre nuevas obras, organiza tus próximas lecturas y ajusta el catálogo a tus preferencias.</p>
+        </header>
+        <div className="landing-features-grid">
+          <article className="landing-content-control landing-cinematic-reveal">
+            <ShieldCheck size={36} aria-hidden="true" />
+            <h3>Contenido para adultos oculto por defecto</h3>
+            <p>Solo las personas mayores de 18 años pueden activar su visualización desde los ajustes de perfil tras declarar su mayoría de edad.</p>
+            <div className="landing-preference-preview" aria-hidden="true"><span>Mostrar contenido para adultos</span><span className="landing-preview-switch"><i /></span><strong>Desactivado</strong></div>
+            <Link to="/terms">Consultar términos y condiciones <ArrowRight size={17} /></Link>
+          </article>
+          <div className="landing-feature-list">
+            <article className="landing-cinematic-reveal"><CalendarDays size={28} /><div><h3>Calendario y catálogo actualizado</h3><p>Consulta las fechas disponibles de fuentes como K MANGA y WEBTOON junto con los demás catálogos conectados.</p></div></article>
+            <article className="landing-cinematic-reveal"><Sparkles size={28} /><div><h3>Recomendaciones y pendientes</h3><p>Descubre títulos según tus gustos, guarda los que te interesan y retómalos cuando quieras.</p></div></article>
+            <article className="landing-cinematic-reveal"><FilePlus2 size={28} /><div><h3>Un catálogo que crece contigo</h3><p>Propón obras que todavía no encuentres. El equipo revisará tu solicitud y podrás consultar su estado.</p></div></article>
+          </div>
+        </div>
+      </section>
+
       <section className="landing-section landing-cases" id="casos" aria-labelledby="cases-title">
         <header className="landing-cinematic-reveal"><h2 id="cases-title">Tres problemas cotidianos, un mismo registro</h2><p className="landing-disclaimer">Escenarios ilustrativos basados en las funciones de Yomio; no son testimonios de clientes.</p></header>
         <div className="landing-case-grid">
@@ -335,17 +358,15 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="landing-section landing-reviews landing-cinematic-reveal" id="resenas" aria-labelledby="reviews-title">
-        <header><h2 id="reviews-title">Solo publicaremos opiniones verificables</h2></header>
-        {verifiedReviews.length > 0 ? (
+      {verifiedReviews.length > 0 && (
+        <section className="landing-section landing-reviews landing-cinematic-reveal" id="resenas" aria-labelledby="reviews-title">
+          <header><h2 id="reviews-title">Opiniones de usuarios</h2></header>
           <div className="landing-review-grid">{verifiedReviews.map((review) => <blockquote key={review.source}><p>“{review.quote}”</p><cite>{review.author}, {review.source}</cite></blockquote>)}</div>
-        ) : (
-          <div className="landing-honesty"><ShieldCheck size={24} /><p>Yomio todavía no dispone de reseñas públicas con fuente y permiso verificables. Esta sección no se rellenará con testimonios inventados.</p></div>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="landing-section landing-faq" id="faq" aria-labelledby="faq-title">
-        <header className="landing-cinematic-reveal"><h2 id="faq-title">Cinco preguntas antes de crear tu biblioteca</h2></header>
+        <header className="landing-cinematic-reveal"><h2 id="faq-title">Preguntas antes de crear tu biblioteca</h2></header>
         <div className="landing-cinematic-reveal">{faqs.map((faq) => <details key={faq.question}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</div>
       </section>
 
@@ -354,13 +375,11 @@ export function LandingPage() {
           <MapPin size={32} /><div><h2 id="location-title">Cómo llegar</h2><p>{publicAddress}</p></div>
           <a className="landing-secondary" href={directionsUrl} target="_blank" rel="noreferrer">Abrir indicaciones</a>
         </section>
-      ) : (
-        <section className="landing-section landing-location online landing-cinematic-reveal" aria-label="Servicio online"><MapPin size={32} /><div><h2>Yomio funciona completamente online</h2><p>No mostramos un mapa ni indicaciones porque el servicio no declara una ubicación pública de atención.</p></div></section>
-      )}
+      ) : null}
 
       <section className="landing-section landing-thanks" id="agradecimientos" aria-labelledby="thanks-title">
         <div className="landing-cinematic-reveal"><h2 id="thanks-title">Construido sobre un ecosistema abierto</h2><p>Gracias a las comunidades y servicios que mantienen accesibles los metadatos con los que Yomio organiza cada biblioteca.</p></div>
-        <ul className="landing-cinematic-reveal"><li><a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a></li><li><a href="https://kitsu.io" target="_blank" rel="noreferrer">Kitsu</a></li><li><a href="https://mangadex.org" target="_blank" rel="noreferrer">MangaDex</a></li><li>Lucide</li><li>GSAP</li></ul>
+        <ul className="landing-cinematic-reveal"><li><a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a></li><li><a href="https://kitsu.io" target="_blank" rel="noreferrer">Kitsu</a></li><li><a href="https://mangadex.org" target="_blank" rel="noreferrer">MangaDex</a></li><li><a href="https://kmanga.kodansha.com" target="_blank" rel="noreferrer">K MANGA</a></li><li><a href="https://www.webtoons.com" target="_blank" rel="noreferrer">WEBTOON</a></li><li>Lucide</li><li>GSAP</li></ul>
       </section>
 
       <section className="landing-final-cta landing-cinematic-reveal" aria-labelledby="final-cta-title">
@@ -370,7 +389,7 @@ export function LandingPage() {
 
       <footer className="landing-footer">
         <img src={publicPath("yomio-logo-fondo-claro.png")} alt="Yomio" />
-        <nav aria-label="Enlaces del pie"><a href="#top">Volver arriba</a><Link to="/privacy">Privacidad</Link><Link to="/terms">Términos y condiciones</Link><Link to="/auth">Acceder</Link></nav>
+        <nav aria-label="Enlaces del pie"><a href="#top">Volver arriba</a><Link to="/privacy">Privacidad</Link><Link to="/terms">Términos y condiciones</Link><Link to="/legal">Aviso legal</Link><Link to="/auth">Acceder</Link></nav>
         <div className="landing-share"><button type="button" onClick={shareYomio}>{shareStatus === "Enlace copiado" ? <Clipboard size={18} /> : <Share2 size={18} />} Compartir Yomio</button><span role="status">{shareStatus}</span></div>
       </footer>
 

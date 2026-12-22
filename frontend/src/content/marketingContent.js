@@ -9,7 +9,15 @@ export const faqs = [
   },
   {
     question: "¿Cómo aparecen los próximos estrenos?",
-    answer: "El calendario muestra únicamente fechas confirmadas para títulos activos. Yomio no inventa capítulos ni fechas futuras."
+    answer: "El calendario reúne fechas anunciadas para títulos activos a partir de las fuentes conectadas. La disponibilidad de fechas depende de cada obra."
+  },
+  {
+    question: "¿Cómo se controla el contenido exclusivo para adultos?",
+    answer: "Está oculto por defecto en el catálogo, seguimiento y recomendaciones. Si tienes al menos 18 años, puedes declarar tu mayoría de edad y activar la visualización en los ajustes de perfil. Puedes desactivarla en cualquier momento."
+  },
+  {
+    question: "¿Qué hago si falta una obra en el catálogo?",
+    answer: "Inicia sesión y utiliza Proponer obra. Podrás enviar los datos del título y consultar el estado de su revisión."
   },
   {
     question: "¿Puedo eliminar mi cuenta y mis datos?",

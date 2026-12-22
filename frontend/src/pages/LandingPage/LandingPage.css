@@ -1491,3 +1491,22 @@
     display: none;
   }
 }
+
+.landing-features { border-bottom: 1px solid var(--landing-color-border); }
+.landing-features-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--landing-column-gap); align-items: stretch; }
+.landing-content-control { display: grid; align-content: center; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 3.5rem); color: var(--landing-color-on-field); background: var(--landing-color-field); border-radius: var(--landing-radius-panel); }
+.landing-content-control > svg { color: var(--landing-color-primary); }
+.landing-content-control h3 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.7rem); line-height: 1.12; }
+.landing-content-control p, .landing-feature-list p { margin: 0; line-height: 1.65; }
+.landing-content-control p { color: var(--landing-color-on-field-soft); }
+.landing-content-control > a { display: inline-flex; gap: .6rem; align-items: center; color: var(--landing-color-primary); text-decoration: underline; font-weight: 600; }
+.landing-preference-preview { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; align-items: center; background: var(--landing-color-field-raised); border: 1px solid var(--landing-color-border-dark); border-radius: var(--landing-radius-control); }
+.landing-preference-preview strong { font-size: .82rem; color: var(--landing-color-on-field-soft); }
+.landing-preview-switch { width: 2.7rem; height: 1.5rem; border: 1px solid var(--landing-color-border-dark); border-radius: 2rem; background: var(--landing-color-field-soft); display: flex; align-items: center; padding: .2rem; }
+.landing-preview-switch i { width: 1rem; height: 1rem; border-radius: 50%; background: var(--landing-color-on-field-soft); }
+.landing-feature-list { display: grid; align-content: center; border-top: 1px solid var(--landing-color-border-dark); }
+.landing-feature-list article { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; padding: 1.5rem 0; border-bottom: 1px solid var(--landing-color-border); }
+.landing-feature-list svg { color: var(--landing-color-button-accent); margin-top: .2rem; }
+.landing-feature-list h3 { margin: 0 0 .45rem; font-size: 1.35rem; }
+.landing-feature-list p { color: var(--landing-color-ink-soft); }
+@media (max-width: 56.25rem) { .landing-features-grid { grid-template-columns: minmax(0, 1fr); } }

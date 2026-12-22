@@ -108,6 +108,19 @@
     align-items: stretch;
     flex-direction: column;
   }
+
+  .tracking-list .track-card {
+    --tracking-cover-width: 74px;
+    --tracking-cover-height: 106px;
+  }
+
+  .tracking-list .track-main {
+    flex-basis: 0;
+  }
+
+  .tracking-list .track-actions {
+    flex-basis: 100%;
+  }
 }
 
 .tracking-library > .list-filters {
@@ -117,3 +130,14 @@
 .tracking-library > .list-filters label { flex-basis: 7rem; }
 .tracking-library > .list-filters .list-filter-query { flex-basis: 10rem; }
 .tracking-list .track-card { padding: 12px; gap: 10px; }
+
+.tracking-list .track-cover {
+  flex-basis: var(--tracking-cover-width, 84px);
+  width: var(--tracking-cover-width, 84px);
+  height: var(--tracking-cover-height, 120px);
+}
+
+.tracking-list .track-main h3 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+}

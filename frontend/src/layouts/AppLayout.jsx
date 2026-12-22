@@ -372,7 +372,7 @@ function AppShell({ children }) {
           </div>
         </header>
 
-        {children ?? <Outlet />}
+        {typeof children === "function" ? children({ openAccountSettings: () => setSettingsOpen(true) }) : children ?? <Outlet />}
         <TrackingEditorModal />
         <AccountSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </section>
