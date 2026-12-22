@@ -44,7 +44,7 @@
 .home-tracking-list .track-main h3 { font-size: 1.2rem; line-height: 1.3; }
 .home-tracking-list .track-actions { flex: 1 0 100%; justify-content: flex-end; }
 .home-tracking-link { display: flex; justify-content: center; margin-top: 14px; text-decoration: none; }
-.home-recommendations-panel .home-carousel-viewport { display: grid; min-height: 0; padding: 3px; }
+.home-recommendations-panel .home-carousel-viewport { display: grid; min-height: 0; width: min(100%, 922px); margin-inline: auto; padding: 3px; }
 .home-recommendations-panel .home-carousel-slide { grid-area: 1 / 1; min-width: 0; }
 .home-recommendations-panel .home-carousel-slide-incoming { position: relative; }
 .home-recommendations-panel .home-carousel-slide .recommendations-catalog-grid,

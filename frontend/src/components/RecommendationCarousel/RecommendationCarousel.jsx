@@ -8,7 +8,7 @@ import "./RecommendationCarousel.css";
 
 gsap.registerPlugin(useGSAP);
 
-export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, fillLastPage = false }) {
+export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, advanceByOne = false }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
   const pageRef = useRef(0);
@@ -27,13 +27,16 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const reducedMotion = useReducedMotion();
 
   const pages = useMemo(() => {
+    if (advanceByOne && recommendations.length > itemsPerPage) {
+      return recommendations.map((_, start) => Array.from({ length: itemsPerPage }, (_, offset) =>
+        recommendations[(start + offset) % recommendations.length]));
+    }
     const result = [];
     for (let index = 0; index < recommendations.length; index += itemsPerPage) {
-      const start = fillLastPage ? Math.min(index, Math.max(0, recommendations.length - itemsPerPage)) : index;
-      result.push(recommendations.slice(start, start + itemsPerPage));
+      result.push(recommendations.slice(index, index + itemsPerPage));
     }
     return result;
-  }, [recommendations, itemsPerPage, fillLastPage]);
+  }, [recommendations, itemsPerPage, advanceByOne]);
 
   const rotating = autoPlay && !paused && !hovered && !focused && !touching && !reducedMotion && pages.length > 1;
 
@@ -45,7 +48,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   function navigateTo(targetPage, direction) {
     if (pages.length < 2) return;
     const normalizedTarget = normalizePage(targetPage);
-    if (!transitionRef.current && normalizedTarget === requestedPageRef.current) return;
+    if (!transitionRef.current && normalizedTarget === pageRef.current) return;
     requestedPageRef.current = normalizedTarget;
 
     if (transitionRef.current) {
@@ -64,7 +67,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   }
 
   function stepPage(direction) {
-    navigateTo(requestedPageRef.current + direction, direction);
+    const start = advanceByOne ? (transitionRef.current?.toPage ?? pageRef.current) : requestedPageRef.current;
+    navigateTo(start + direction, direction);
   }
 
   function beginSwipe(event) {
@@ -142,13 +146,6 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     const orderedIncoming = transition.direction > 0 ? incomingCards : [...incomingCards].reverse();
 
     gsap.set(incomingLayer, { autoAlpha: 1 });
-    gsap.set(orderedIncoming, reducedMotion
-      ? { autoAlpha: 0 }
-      : {
-          autoAlpha: 0,
-          xPercent: 46 * transition.direction,
-          scale: 0.94
-        });
 
     const timeline = gsap.timeline({
       defaults: { ease: "power2.out" },
@@ -159,6 +156,36 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         setTransition(null);
       }
     });
+
+    if (advanceByOne) {
+      const forward = transition.direction > 0;
+      const exiting = forward ? outgoingCards[0] : outgoingCards.at(-1);
+      const entering = forward ? incomingCards.at(-1) : incomingCards[0];
+      const sharedOutgoing = forward ? outgoingCards.slice(1) : outgoingCards.slice(0, -1);
+      const sharedIncoming = forward ? incomingCards.slice(0, -1) : incomingCards.slice(1);
+
+      // Start each retained card at its previous position, including row changes on mobile.
+      if (!reducedMotion) {
+        sharedIncoming.forEach((card, index) => {
+          const previous = sharedOutgoing[index].getBoundingClientRect();
+          const next = card.getBoundingClientRect();
+          gsap.set(card, { x: previous.left - next.left, y: previous.top - next.top });
+        });
+      }
+      gsap.set(sharedOutgoing, { autoAlpha: 0 });
+      gsap.set(entering, { autoAlpha: 0, xPercent: reducedMotion ? 0 : 100 * transition.direction });
+
+      const duration = reducedMotion ? 0.14 : 0.42;
+      timeline
+        .to(exiting, { autoAlpha: 0, xPercent: reducedMotion ? 0 : -100 * transition.direction, duration }, 0)
+        .to(sharedIncoming, { x: 0, y: 0, duration }, 0)
+        .to(entering, { autoAlpha: 1, xPercent: 0, duration }, 0);
+      return () => timeline.kill();
+    }
+
+    gsap.set(orderedIncoming, reducedMotion
+      ? { autoAlpha: 0 }
+      : { autoAlpha: 0, xPercent: 46 * transition.direction, scale: 0.94 });
 
     if (reducedMotion) {
       timeline
@@ -188,7 +215,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     }
 
     return () => timeline.kill();
-  }, { scope: rootRef, dependencies: [transition, reducedMotion], revertOnUpdate: true });
+  }, { scope: rootRef, dependencies: [transition, reducedMotion, advanceByOne], revertOnUpdate: true });
 
   if (pages.length === 0) {
     return <RecommendationList recommendations={[]} />;
@@ -234,7 +261,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           <button type="button" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendations")}>
             <ChevronLeft size={18} />
           </button>
-          {pages.length <= 5 ? <div className="home-carousel-dots">
+          {!advanceByOne && pages.length <= 5 ? <div className="home-carousel-dots">
             {pages.map((_, index) => (
               <button
                 type="button"
@@ -245,7 +272,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
                 aria-current={index === requestedPageRef.current ? "page" : undefined}
               />
             ))}
-          </div> : <span className="home-carousel-page" aria-live={rotating ? "off" : "polite"}>{t("home.recommendationPage", { current: page + 1, total: pages.length })}</span>}
+          </div> : <span className="home-carousel-page" aria-live={rotating ? "off" : "polite"}>{t(advanceByOne ? "home.recommendationPosition" : "home.recommendationPage", { current: page + 1, total: pages.length })}</span>}
           <button type="button" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendations")}>
             <ChevronRight size={18} />
           </button>
