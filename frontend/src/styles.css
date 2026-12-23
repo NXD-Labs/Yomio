@@ -106,6 +106,10 @@ button:disabled {
   opacity: 0.72;
 }
 
+:is(.pagination-buttons, .admin-pagination, .submission-pagination, .home-carousel-controls) button:disabled {
+  cursor: not-allowed;
+}
+
 h1,
 h2,
 h3,

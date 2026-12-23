@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import "./CatalogPagination.css";
 
 export function CatalogPagination({ page, size, sizeOptions, totalItems, totalPages, disabled, onPageChange, onSizeChange }) {
   const { t } = useTranslation();
@@ -14,7 +15,7 @@ export function CatalogPagination({ page, size, sizeOptions, totalItems, totalPa
       <span className="catalog-pagination-summary">
         {t("pagination.summary", { first: firstItem, last: lastItem, total: totalItems })}
       </span>
-      <div className="catalog-pagination-pages">
+      <div className="catalog-pagination-pages pagination-buttons">
         <button type="button" onClick={() => onPageChange(page - 1)} disabled={disabled || page === 0} aria-label={t("pagination.previous")}>
           <ChevronLeft size={17} />
         </button>

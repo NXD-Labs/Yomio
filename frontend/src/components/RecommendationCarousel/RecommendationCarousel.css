@@ -49,7 +49,7 @@
   gap: 10px;
 }
 
-.home-carousel-controls > button {
+.home-carousel-controls:not(.pagination-buttons) > button {
   width: 34px;
   height: 34px;
   display: grid;
@@ -59,8 +59,8 @@
   background: #e8edf0;
 }
 
-.home-carousel-controls > button:hover,
-.home-carousel-controls > button:focus-visible {
+.home-carousel-controls:not(.pagination-buttons) > button:hover:not(:disabled),
+.home-carousel-controls:not(.pagination-buttons) > button:focus-visible {
   color: #ffffff;
   background: #44736b;
   outline: none;

@@ -391,8 +391,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const outgoingPage = transition ? pages[transition.fromPage] : visiblePage;
   const incomingPage = transition ? pages[transition.toPage] : null;
   const activePage = transition && !transition.interactive ? transition.toPage : page;
-  const pagerCenter = Math.min(Math.max(activePage, 2), Math.max(0, pages.length - 3));
-  const numberedPages = advanceByOne ? visiblePages(pagerCenter, pages.length, 2) : [];
+  const numberedPages = advanceByOne ? visiblePages(activePage, pages.length) : [];
   const hasEdges = advanceByOne && pages.length > 1;
   const edgePage = transition?.fromPage ?? page;
   const previousCover = hasEdges ? recommendations[normalizePage(edgePage - 1)]?.coverImage : null;
@@ -445,7 +444,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       </div>
 
       {pages.length > 1 && (
-        <div className="home-carousel-controls" role="group" aria-label={t("home.recommendationCarousel")}>
+        <div className={`home-carousel-controls${advanceByOne ? " pagination-buttons" : ""}`} role="group" aria-label={t("home.recommendationCarousel")}>
           {autoPlay && !reducedMotion && <button type="button" className="home-carousel-playback" onClick={() => setPaused(value => !value)} aria-label={t(paused ? "home.resumeRecommendations" : "home.pauseRecommendations")}>
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </button>}

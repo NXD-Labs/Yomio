@@ -53,31 +53,10 @@
   justify-content: center;
   gap: 12px;
 }
-.home-recommendations-panel .home-carousel-controls { gap: 6px; }
-.home-recommendations-panel .home-carousel-controls > button,
-.home-carousel-page-buttons button {
-  display: inline-grid;
-  place-items: center;
-  min-width: 36px;
-  height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  color: var(--color-ink);
-  background: var(--color-surface-soft);
-  font-variant-numeric: tabular-nums;
-}
-.home-recommendations-panel .home-carousel-controls > button { width: 40px; }
-.home-recommendations-panel .home-carousel-controls > button:disabled { cursor: not-allowed; }
-.home-recommendations-panel .home-carousel-controls button:hover:not(:disabled),
-.home-recommendations-panel .home-carousel-controls button:focus-visible:not(:disabled),
-.home-carousel-page-buttons button.active {
-  color: var(--color-on-primary);
-  background: var(--color-primary-strong);
-  border-color: var(--color-primary-strong);
-}
-.home-carousel-page-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-width: 0; }
-.home-carousel-page-buttons .home-carousel-ellipsis { min-width: 30px; border-color: transparent; background: transparent; }
+.home-recommendations-panel .home-carousel-controls { gap: 4px; }
+.home-carousel-page-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.home-carousel-page-buttons .home-carousel-ellipsis { min-width: 28px; color: var(--color-text-muted); }
+.home-carousel-page-buttons .home-carousel-ellipsis:hover { color: #fff; }
 .home-carousel-stage .home-carousel-edge { display: none; }
 @container home (min-width: 63rem) {
   .home-carousel-stage.has-edges {
