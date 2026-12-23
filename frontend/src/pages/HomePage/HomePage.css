@@ -124,6 +124,20 @@
     border-radius: 10px;
     will-change: transform, opacity;
   }
+  .home-carousel-edge-cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    filter: blur(12px);
+    transform: scale(1.04);
+    transition: opacity .55s ease, filter .55s ease;
+  }
+  .home-carousel-edge .skeleton-bone::after { transition: opacity .55s ease; }
+  .home-carousel-edge .is-cover-loaded .home-carousel-edge-cover { opacity: 1; filter: blur(2px); }
+  .home-carousel-edge .is-cover-loaded::after { opacity: 0; }
   .home-carousel-edge-replacement { opacity: 0; visibility: hidden; }
   .home-carousel-edge-left { justify-self: end; }
   .home-carousel-edge-left .skeleton-bone { right: 0; mask-image: linear-gradient(to right, transparent, #000 65%); }
@@ -159,4 +173,8 @@
   .home-carousel-page-buttons button { min-width: 32px; padding-inline: 5px; }
   .home-carousel-page-buttons .home-carousel-ellipsis { min-width: 24px; }
   .home-carousel-position-control { order: 2; flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-carousel-edge-cover, .home-carousel-edge .skeleton-bone::after { transition: none; }
 }

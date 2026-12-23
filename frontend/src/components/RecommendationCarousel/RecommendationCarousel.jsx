@@ -23,6 +23,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const suppressClickRef = useRef(false);
 
   const [page, setPage] = useState(0);
+  const [loadedEdgeCovers, setLoadedEdgeCovers] = useState(() => new Set());
   const [positionDraft, setPositionDraft] = useState(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -74,6 +75,16 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   function stepPage(direction) {
     const start = advanceByOne ? (transitionRef.current?.toPage ?? pageRef.current) : requestedPageRef.current;
     navigateTo(start + direction, direction);
+  }
+
+  function updateEdgeCover(cover, loaded) {
+    setLoadedEdgeCovers(previous => {
+      if (previous.has(cover) === loaded) return previous;
+      const next = new Set(previous);
+      if (loaded) next.add(cover);
+      else next.delete(cover);
+      return next;
+    });
   }
 
   function selectPosition(target) {
@@ -370,6 +381,11 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const pagerCenter = Math.min(Math.max(activePage, 2), Math.max(0, pages.length - 3));
   const numberedPages = advanceByOne ? visiblePages(pagerCenter, pages.length, 2) : [];
   const hasEdges = advanceByOne && pages.length > 1;
+  const edgePage = transition?.fromPage ?? page;
+  const previousCover = hasEdges ? recommendations[normalizePage(edgePage - 1)]?.coverImage : null;
+  const nextCover = hasEdges ? recommendations[normalizePage(edgePage + itemsPerPage)]?.coverImage : null;
+  const replacementPreviousCover = hasEdges && transition ? recommendations[normalizePage(transition.toPage - 1)]?.coverImage : null;
+  const replacementNextCover = hasEdges && transition ? recommendations[normalizePage(transition.toPage + itemsPerPage)]?.coverImage : null;
 
   return (
     <div
@@ -382,8 +398,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     >
       <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}`}>
         {hasEdges && <div className="home-carousel-edge home-carousel-edge-left" aria-hidden="true">
-          <span className="skeleton-bone home-carousel-edge-current" />
-          <span className="skeleton-bone home-carousel-edge-replacement" />
+          <EdgeCover variant="current" cover={previousCover} loaded={loadedEdgeCovers.has(previousCover)} onStatus={updateEdgeCover} />
+          <EdgeCover variant="replacement" cover={replacementPreviousCover} loaded={loadedEdgeCovers.has(replacementPreviousCover)} onStatus={updateEdgeCover} />
         </div>}
         <div
           className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
@@ -408,8 +424,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         </div>
 
         {hasEdges && <div className="home-carousel-edge home-carousel-edge-right" aria-hidden="true">
-          <span className="skeleton-bone home-carousel-edge-current" />
-          <span className="skeleton-bone home-carousel-edge-replacement" />
+          <EdgeCover variant="current" cover={nextCover} loaded={loadedEdgeCovers.has(nextCover)} onStatus={updateEdgeCover} />
+          <EdgeCover variant="replacement" cover={replacementNextCover} loaded={loadedEdgeCovers.has(replacementNextCover)} onStatus={updateEdgeCover} />
         </div>}
       </div>
 
@@ -486,6 +502,26 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         </div>
       )}
     </div>
+  );
+}
+
+function EdgeCover({ variant, cover, loaded, onStatus }) {
+  return (
+    <span className={`skeleton-bone home-carousel-edge-${variant}${loaded ? " is-cover-loaded" : ""}`}>
+      {cover && (
+        <img
+          key={cover}
+          className="home-carousel-edge-cover"
+          src={cover}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onLoad={() => onStatus(cover, true)}
+          onError={() => onStatus(cover, false)}
+        />
+      )}
+    </span>
   );
 }
 
