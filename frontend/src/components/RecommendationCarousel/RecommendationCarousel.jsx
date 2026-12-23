@@ -9,11 +9,12 @@ import "./RecommendationCarousel.css";
 
 gsap.registerPlugin(useGSAP);
 
-export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, advanceByOne = false }) {
+export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, autoPlayIntervalMs = 5000, advanceByOne = false }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
   const pageRef = useRef(0);
   const requestedPageRef = useRef(0);
+  const nextAutoAtRef = useRef(null);
   const transitionRef = useRef(null);
   const pendingNavigationRef = useRef(null);
   const transitionIdRef = useRef(0);
@@ -50,8 +51,9 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     return (value + pages.length) % pages.length;
   };
 
-  function navigateTo(targetPage, direction) {
+  function navigateTo(targetPage, direction, automatic = false) {
     if (pages.length < 2) return;
+    if (!automatic) nextAutoAtRef.current = null;
     const normalizedTarget = normalizePage(targetPage);
     if (!transitionRef.current && normalizedTarget === pageRef.current) return;
     requestedPageRef.current = normalizedTarget;
@@ -71,9 +73,9 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     setTransition(nextTransition);
   }
 
-  function stepPage(direction) {
+  function stepPage(direction, automatic = false) {
     const start = advanceByOne ? (transitionRef.current?.toPage ?? pageRef.current) : requestedPageRef.current;
-    navigateTo(start + direction, direction);
+    navigateTo(start + direction, direction, automatic);
   }
 
   function updateEdgeCover(cover, loaded) {
@@ -116,8 +118,8 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       return;
     }
     animation.settle = animation.timeline.tweenTo(destination, {
-      duration: Math.max(0.16, distance),
-      ease: "power2.out",
+      duration: Math.max(0.18, distance * 0.85),
+      ease: "power3.out",
       onComplete: () => finishTransition(current, commit)
     });
   }
@@ -248,10 +250,19 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   }, [transition]);
 
   useEffect(() => {
-    if (!rotating || transition) return undefined;
-    const timeout = window.setTimeout(() => stepPage(1), 5000);
+    if (!rotating) {
+      nextAutoAtRef.current = null;
+      return undefined;
+    }
+    if (transition) return undefined;
+    const now = performance.now();
+    const nextAt = nextAutoAtRef.current ?? now + autoPlayIntervalMs;
+    const timeout = window.setTimeout(() => {
+      nextAutoAtRef.current = performance.now() + autoPlayIntervalMs;
+      stepPage(1, true);
+    }, Math.max(0, nextAt - now));
     return () => window.clearTimeout(timeout);
-  }, [rotating, transition, page, pages.length]);
+  }, [rotating, transition, page, pages.length, autoPlayIntervalMs]);
 
   useGSAP(() => {
     if (!transition) return undefined;
@@ -266,7 +277,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
 
     const timeline = gsap.timeline({
       paused: Boolean(transition.interactive),
-      defaults: { ease: transition.interactive ? "none" : "power2.out" },
+      defaults: { ease: transition.interactive ? "none" : "power2.inOut" },
       onComplete: transition.interactive ? undefined : () => finishTransition(transition)
     });
 
@@ -305,7 +316,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       gsap.set(sharedOutgoing, { autoAlpha: 0 });
       gsap.set(entering, { autoAlpha: 0, x: reducedMotion ? 0 : stride * transition.direction });
 
-      const duration = reducedMotion ? 0.14 : 0.42;
+      const duration = reducedMotion ? 0.14 : 0.54;
       timeline
         .to(exiting, { autoAlpha: 0, x: reducedMotion ? 0 : -stride * transition.direction, duration }, 0)
         .to(sharedIncoming, { x: 0, y: 0, duration }, 0)
@@ -344,17 +355,17 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           autoAlpha: 0,
           xPercent: -34 * transition.direction,
           scale: 0.96,
-          duration: 0.28,
-          stagger: 0.05
+          duration: 0.36,
+          stagger: 0.045
         }, 0)
         .to(orderedIncoming, {
           autoAlpha: 1,
           xPercent: 0,
           scale: 1,
-          duration: 0.4,
-          stagger: 0.07,
+          duration: 0.52,
+          stagger: 0.045,
           clearProps: "transform,opacity,visibility"
-        }, 0.1);
+        }, 0.08);
     }
 
     animateEdges(timeline.duration());
@@ -387,10 +398,11 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onFocusCapture={event => setFocused(event.target.matches(":focus-visible") || Boolean(event.target.closest("dialog[open]")))}
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
-      <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}`}>
+      <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}${transition ? " is-moving" : ""}`}>
         {hasEdges && <button type="button" className="home-carousel-edge home-carousel-edge-left" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendationPreview")} title={t("home.previousRecommendationPreview")}>
           <EdgeCover variant="current" cover={previousCover} loaded={loadedEdgeCovers.has(previousCover)} onStatus={updateEdgeCover} />
           <EdgeCover variant="replacement" cover={replacementPreviousCover} loaded={loadedEdgeCovers.has(replacementPreviousCover)} onStatus={updateEdgeCover} />
+          <span className="home-carousel-edge-arrow" aria-hidden="true"><ChevronLeft size={25} /></span>
         </button>}
         <div
           className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
@@ -417,6 +429,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         {hasEdges && <button type="button" className="home-carousel-edge home-carousel-edge-right" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendationPreview")} title={t("home.nextRecommendationPreview")}>
           <EdgeCover variant="current" cover={nextCover} loaded={loadedEdgeCovers.has(nextCover)} onStatus={updateEdgeCover} />
           <EdgeCover variant="replacement" cover={replacementNextCover} loaded={loadedEdgeCovers.has(replacementNextCover)} onStatus={updateEdgeCover} />
+          <span className="home-carousel-edge-arrow" aria-hidden="true"><ChevronRight size={25} /></span>
         </button>}
       </div>
 

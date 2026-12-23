@@ -112,6 +112,27 @@
   }
   .home-carousel-edge:hover, .home-carousel-edge:focus-visible { opacity: .85; }
   .home-carousel-edge:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+  .home-carousel-edge-arrow {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: min(44px, 100%);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 50%;
+    background: rgba(15, 24, 28, .82);
+    color: #fff;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.86);
+    transition: opacity .2s ease, transform .2s ease;
+    pointer-events: none;
+  }
+  .home-carousel-edge-arrow svg { max-width: 90%; height: auto; }
+  .home-carousel-stage:not(.is-moving) .home-carousel-edge:hover .home-carousel-edge-arrow,
+  .home-carousel-stage:not(.is-moving) .home-carousel-edge:focus-visible .home-carousel-edge-arrow { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   .home-carousel-edge .skeleton-bone {
     pointer-events: none;
     position: absolute;
@@ -133,8 +154,10 @@
     transition: opacity .55s ease, filter .55s ease;
   }
   .home-carousel-edge .skeleton-bone::after { transition: opacity .55s ease; }
-  .home-carousel-edge .is-cover-loaded .home-carousel-edge-cover { opacity: 1; filter: blur(2px); }
+  .home-carousel-edge .is-cover-loaded .home-carousel-edge-cover { opacity: 1; filter: blur(1.25px); }
   .home-carousel-edge .is-cover-loaded::after { opacity: 0; }
+  .home-carousel-edge:hover .is-cover-loaded .home-carousel-edge-cover,
+  .home-carousel-edge:focus-visible .is-cover-loaded .home-carousel-edge-cover { filter: blur(.75px); }
   .home-carousel-edge-replacement { opacity: 0; visibility: hidden; }
   .home-carousel-edge-left { justify-self: end; }
   .home-carousel-edge-left .skeleton-bone { right: 0; mask-image: linear-gradient(to right, transparent, #000 65%); }
@@ -172,5 +195,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-carousel-edge, .home-carousel-edge-cover, .home-carousel-edge .skeleton-bone::after { transition: none; }
+  .home-carousel-edge, .home-carousel-edge-arrow, .home-carousel-edge-cover, .home-carousel-edge .skeleton-bone::after { transition: none; }
 }
