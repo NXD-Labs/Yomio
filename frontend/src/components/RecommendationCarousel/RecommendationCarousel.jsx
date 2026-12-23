@@ -268,6 +268,22 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onComplete: transition.interactive ? undefined : () => finishTransition(transition)
     });
 
+    const first = outgoingCards[0].getBoundingClientRect();
+    const second = outgoingCards[1]?.getBoundingClientRect();
+    const stride = second ? Math.abs(second.left - first.left) || first.width : first.width;
+
+    function animateEdges(duration) {
+      if (reducedMotion) return;
+      const current = gsap.utils.toArray(".home-carousel-edge-current").filter(edge => edge.getBoundingClientRect().width > 0);
+      if (current.length === 0) return;
+      const replacements = current.map(edge => edge.nextElementSibling);
+      const distance = stride * transition.direction;
+      gsap.set(replacements, { x: distance, autoAlpha: 0 });
+      timeline
+        .to(current, { x: -distance, autoAlpha: 0, duration }, 0)
+        .to(replacements, { x: 0, autoAlpha: 1, duration }, 0);
+    }
+
     const adjacent = advanceByOne && normalizePage(transition.fromPage + transition.direction) === transition.toPage;
     if (adjacent) {
       const forward = transition.direction > 0;
@@ -276,9 +292,6 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       const sharedOutgoing = forward ? outgoingCards.slice(1) : outgoingCards.slice(0, -1);
       const sharedIncoming = forward ? incomingCards.slice(0, -1) : incomingCards.slice(1);
 
-      const first = outgoingCards[0].getBoundingClientRect();
-      const second = outgoingCards[1].getBoundingClientRect();
-      const stride = Math.abs(second.left - first.left) || first.width;
       // Start each retained card at its previous position, including row changes on mobile.
       if (!reducedMotion) {
         sharedIncoming.forEach((card, index) => {
@@ -295,6 +308,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         .to(exiting, { autoAlpha: 0, x: reducedMotion ? 0 : -stride * transition.direction, duration }, 0)
         .to(sharedIncoming, { x: 0, y: 0, duration }, 0)
         .to(entering, { autoAlpha: 1, x: 0, duration }, 0);
+      animateEdges(duration);
       if (transition.interactive) {
         const animation = { id: transition.id, timeline, settle: null };
         dragAnimationRef.current = animation;
@@ -341,6 +355,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
         }, 0.1);
     }
 
+    animateEdges(timeline.duration());
     return () => timeline.kill();
   }, { scope: rootRef, dependencies: [transition, reducedMotion, advanceByOne], revertOnUpdate: true });
 
@@ -366,7 +381,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
       <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}`}>
-        {hasEdges && <div className="home-carousel-edge home-carousel-edge-left" aria-hidden="true"><span className="skeleton-bone" /></div>}
+        {hasEdges && <div className="home-carousel-edge home-carousel-edge-left" aria-hidden="true">
+          <span className="skeleton-bone home-carousel-edge-current" />
+          <span className="skeleton-bone home-carousel-edge-replacement" />
+        </div>}
         <div
           className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
           aria-live={rotating ? "off" : "polite"}
@@ -389,7 +407,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           )}
         </div>
 
-        {hasEdges && <div className="home-carousel-edge home-carousel-edge-right" aria-hidden="true"><span className="skeleton-bone" /></div>}
+        {hasEdges && <div className="home-carousel-edge home-carousel-edge-right" aria-hidden="true">
+          <span className="skeleton-bone home-carousel-edge-current" />
+          <span className="skeleton-bone home-carousel-edge-replacement" />
+        </div>}
       </div>
 
       {pages.length > 1 && (

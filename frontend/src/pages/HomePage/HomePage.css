@@ -92,12 +92,43 @@
 .home-carousel-position::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .home-carousel-stage .home-carousel-edge { display: none; }
 @container home (min-width: 63rem) {
-  .home-carousel-stage.has-edges { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 922px) minmax(0, 1fr); align-items: stretch; gap: 12px; }
-  .home-carousel-stage.has-edges .home-carousel-viewport { width: 100%; min-width: 0; }
-  .home-carousel-stage.has-edges .home-carousel-edge { display: block; min-width: 0; width: 100%; max-width: 220px; margin-block: 3px; border-radius: 10px; overflow: hidden; opacity: .65; pointer-events: none; }
-  .home-carousel-edge .skeleton-bone { height: 100%; width: 100%; border-radius: 10px; }
-  .home-carousel-edge-left { justify-self: end; mask-image: linear-gradient(to right, transparent, #000 65%); }
-  .home-carousel-edge-right { justify-self: start; mask-image: linear-gradient(to left, transparent, #000 65%); }
+  .home-carousel-stage.has-edges {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 922px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 9px;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .home-carousel-stage.has-edges .home-carousel-viewport {
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    z-index: 1;
+  }
+  .home-carousel-stage.has-edges .home-carousel-edge {
+    position: relative;
+    display: block;
+    min-width: 0;
+    width: 100%;
+    max-width: 220px;
+    margin-block: 3px;
+    opacity: .65;
+    pointer-events: none;
+  }
+  .home-carousel-edge .skeleton-bone {
+    position: absolute;
+    inset-block: 0;
+    width: 220px;
+    height: 100%;
+    border-radius: 10px;
+    will-change: transform, opacity;
+  }
+  .home-carousel-edge-replacement { opacity: 0; visibility: hidden; }
+  .home-carousel-edge-left { justify-self: end; }
+  .home-carousel-edge-left .skeleton-bone { right: 0; mask-image: linear-gradient(to right, transparent, #000 65%); }
+  .home-carousel-edge-right { justify-self: start; }
+  .home-carousel-edge-right .skeleton-bone { left: 0; mask-image: linear-gradient(to left, transparent, #000 65%); }
 }
 .home-recommendations-link, .home-calendar-link { min-height: 36px; padding-inline: 11px; }
 .home-calendar-panel .release-calendar-panel { box-shadow: none; }
