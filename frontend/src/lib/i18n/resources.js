@@ -199,9 +199,8 @@ export const resources = {
         firstRecommendation: "Volver a la primera recomendación",
         lastRecommendation: "Ir a la última recomendación",
         goToRecommendationPosition: "Ir a la posición {{position}}",
-        positionLabel: "Posición",
-        positionTotal: "de {{total}}",
-        goToPosition: "Ir",
+        previousRecommendationPreview: "Mostrar la recomendación anterior",
+        nextRecommendationPreview: "Mostrar la recomendación siguiente",
         pauseRecommendations: "Pausar recomendaciones automáticas",
         resumeRecommendations: "Reanudar recomendaciones automáticas"
       },
@@ -831,9 +830,8 @@ export const resources = {
         firstRecommendation: "Return to the first recommendation",
         lastRecommendation: "Go to the last recommendation",
         goToRecommendationPosition: "Go to position {{position}}",
-        positionLabel: "Position",
-        positionTotal: "of {{total}}",
-        goToPosition: "Go",
+        previousRecommendationPreview: "Show previous recommendation",
+        nextRecommendationPreview: "Show next recommendation",
         pauseRecommendations: "Pause automatic recommendations",
         resumeRecommendations: "Resume automatic recommendations"
       },

@@ -55,8 +55,7 @@
 }
 .home-recommendations-panel .home-carousel-controls { gap: 6px; }
 .home-recommendations-panel .home-carousel-controls > button,
-.home-carousel-page-buttons button,
-.home-carousel-go {
+.home-carousel-page-buttons button {
   display: inline-grid;
   place-items: center;
   min-width: 36px;
@@ -69,6 +68,7 @@
   font-variant-numeric: tabular-nums;
 }
 .home-recommendations-panel .home-carousel-controls > button { width: 40px; }
+.home-recommendations-panel .home-carousel-controls > button:disabled { cursor: not-allowed; }
 .home-recommendations-panel .home-carousel-controls button:hover:not(:disabled),
 .home-recommendations-panel .home-carousel-controls button:focus-visible:not(:disabled),
 .home-carousel-page-buttons button.active {
@@ -78,18 +78,6 @@
 }
 .home-carousel-page-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-width: 0; }
 .home-carousel-page-buttons .home-carousel-ellipsis { min-width: 30px; border-color: transparent; background: transparent; }
-.home-carousel-position-control { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; color: var(--color-text-secondary); font-size: .85rem; }
-.home-carousel-position-control label { display: flex; align-items: center; gap: 6px; }
-.home-carousel-position {
-  width: 62px;
-  height: 40px;
-  padding: 6px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  appearance: textfield;
-}
-.home-carousel-position::-webkit-inner-spin-button,
-.home-carousel-position::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .home-carousel-stage .home-carousel-edge { display: none; }
 @container home (min-width: 63rem) {
   .home-carousel-stage.has-edges {
@@ -113,10 +101,19 @@
     width: 100%;
     max-width: 220px;
     margin-block: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    overflow: visible;
     opacity: .65;
-    pointer-events: none;
+    cursor: pointer;
+    transition: opacity .2s ease;
   }
+  .home-carousel-edge:hover, .home-carousel-edge:focus-visible { opacity: .85; }
+  .home-carousel-edge:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
   .home-carousel-edge .skeleton-bone {
+    pointer-events: none;
     position: absolute;
     inset-block: 0;
     width: 220px;
@@ -172,9 +169,8 @@
   .home-carousel-page-buttons .is-distant { display: none; }
   .home-carousel-page-buttons button { min-width: 32px; padding-inline: 5px; }
   .home-carousel-page-buttons .home-carousel-ellipsis { min-width: 24px; }
-  .home-carousel-position-control { order: 2; flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-carousel-edge-cover, .home-carousel-edge .skeleton-bone::after { transition: none; }
+  .home-carousel-edge, .home-carousel-edge-cover, .home-carousel-edge .skeleton-bone::after { transition: none; }
 }

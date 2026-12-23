@@ -24,7 +24,6 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
 
   const [page, setPage] = useState(0);
   const [loadedEdgeCovers, setLoadedEdgeCovers] = useState(() => new Set());
-  const [positionDraft, setPositionDraft] = useState(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -91,14 +90,6 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     const start = transitionRef.current?.toPage ?? pageRef.current;
     const forwardDistance = normalizePage(target - start);
     navigateTo(target, forwardDistance <= pages.length / 2 ? 1 : -1);
-  }
-
-  function submitPosition(event) {
-    event.preventDefault();
-    const target = Number(new FormData(event.currentTarget).get("position")) - 1;
-    if (!Number.isInteger(target) || target < 0 || target >= pages.length) return;
-    setPositionDraft(null);
-    selectPosition(target);
   }
 
   function finishTransition(current, commit = true) {
@@ -397,10 +388,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
       <div className={`home-carousel-stage${hasEdges ? " has-edges" : ""}`}>
-        {hasEdges && <div className="home-carousel-edge home-carousel-edge-left" aria-hidden="true">
+        {hasEdges && <button type="button" className="home-carousel-edge home-carousel-edge-left" onClick={() => stepPage(-1)} aria-label={t("home.previousRecommendationPreview")} title={t("home.previousRecommendationPreview")}>
           <EdgeCover variant="current" cover={previousCover} loaded={loadedEdgeCovers.has(previousCover)} onStatus={updateEdgeCover} />
           <EdgeCover variant="replacement" cover={replacementPreviousCover} loaded={loadedEdgeCovers.has(replacementPreviousCover)} onStatus={updateEdgeCover} />
-        </div>}
+        </button>}
         <div
           className={`home-carousel-viewport${pages.length > 1 ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
           aria-live={rotating ? "off" : "polite"}
@@ -423,10 +414,10 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           )}
         </div>
 
-        {hasEdges && <div className="home-carousel-edge home-carousel-edge-right" aria-hidden="true">
+        {hasEdges && <button type="button" className="home-carousel-edge home-carousel-edge-right" onClick={() => stepPage(1)} aria-label={t("home.nextRecommendationPreview")} title={t("home.nextRecommendationPreview")}>
           <EdgeCover variant="current" cover={nextCover} loaded={loadedEdgeCovers.has(nextCover)} onStatus={updateEdgeCover} />
           <EdgeCover variant="replacement" cover={replacementNextCover} loaded={loadedEdgeCovers.has(replacementNextCover)} onStatus={updateEdgeCover} />
-        </div>}
+        </button>}
       </div>
 
       {pages.length > 1 && (
@@ -475,30 +466,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
           {advanceByOne && <button type="button" onClick={() => selectPosition(pages.length - 1)} disabled={page === pages.length - 1 && !transition} aria-label={t("home.lastRecommendation")} title={t("home.lastRecommendation")}>
             <ChevronsRight size={18} />
           </button>}
-          {advanceByOne && (
-            <form className="home-carousel-position-control" onSubmit={submitPosition}>
-              <label>
-                {t("home.positionLabel")}
-                <input
-                  className="home-carousel-position"
-                  name="position"
-                  type="number"
-                  min={1}
-                  max={pages.length}
-                  step={1}
-                  required
-                  inputMode="numeric"
-                  value={positionDraft ?? activePage + 1}
-                  aria-label={t("home.selectRecommendationPosition")}
-                  onFocus={() => setFocused(true)}
-                  onChange={event => setPositionDraft(event.target.value)}
-                  onBlur={event => { if (!event.currentTarget.form?.contains(event.relatedTarget)) setPositionDraft(null); }}
-                />
-              </label>
-              <span>{t("home.positionTotal", { total: pages.length })}</span>
-              <button type="submit" className="home-carousel-go">{t("home.goToPosition")}</button>
-            </form>
-          )}
+
         </div>
       )}
     </div>
