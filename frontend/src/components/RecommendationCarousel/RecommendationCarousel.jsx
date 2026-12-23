@@ -9,7 +9,7 @@ import "./RecommendationCarousel.css";
 
 gsap.registerPlugin(useGSAP);
 
-export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, autoPlayIntervalMs = 5000, advanceByOne = false }) {
+export function RecommendationCarousel({ recommendations, onSelect, onDismiss, itemsPerPage = 2, autoPlay = true, autoPlayIntervalMs = 5000, advanceByOne = false, respectReducedMotion = true }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
   const pageRef = useRef(0);
@@ -30,7 +30,9 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
   const [dragging, setDragging] = useState(false);
   const [paused, setPaused] = useState(false);
   const [transition, setTransition] = useState(null);
-  const reducedMotion = useReducedMotion();
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = respectReducedMotion && systemReducedMotion;
 
   const pages = useMemo(() => {
     if (advanceByOne && recommendations.length > itemsPerPage) {
@@ -44,7 +46,16 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
     return result;
   }, [recommendations, itemsPerPage, advanceByOne]);
 
-  const rotating = autoPlay && !paused && !hovered && !focused && !dragging && !reducedMotion && pages.length > 1;
+  const rotating = autoPlay && pageVisible && !paused && !hovered && !focused && !dragging && !reducedMotion && pages.length > 1;
+
+  useEffect(() => {
+    function updateVisibility() {
+      nextAutoAtRef.current = null;
+      setPageVisible(!document.hidden);
+    }
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
 
   const normalizePage = (value) => {
     if (pages.length === 0) return 0;
@@ -391,7 +402,7 @@ export function RecommendationCarousel({ recommendations, onSelect, onDismiss, i
 
   return (
     <div
-      className="home-recommendation-carousel"
+      className={`home-recommendation-carousel${respectReducedMotion ? "" : " carousel-motion-enabled"}`}
       ref={rootRef}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}
@@ -512,8 +523,12 @@ function useReducedMotion() {
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updatePreference = (event) => setReducedMotion(event.matches);
-    query.addEventListener("change", updatePreference);
-    return () => query.removeEventListener("change", updatePreference);
+    if (query.addEventListener) {
+      query.addEventListener("change", updatePreference);
+      return () => query.removeEventListener("change", updatePreference);
+    }
+    query.addListener(updatePreference);
+    return () => query.removeListener(updatePreference);
   }, []);
 
   return reducedMotion;

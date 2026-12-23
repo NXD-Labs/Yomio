@@ -98,5 +98,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-bone::after { animation: none; display: none; }
+  .skeleton-bone:not(.carousel-motion-enabled *)::after { animation: none; display: none; }
 }

@@ -54,7 +54,7 @@ export function HomePage({ openAccountSettings }) {
           : pending || error
             ? <div role="status" className="empty compact"><p>{pending ? t("recommendations.stillCalculating") : t("recommendations.unavailable")}</p><button className="ghost" onClick={retry}>{t("recommendations.retry")}</button></div>
             : recommendations.length > 0
-              ? <RecommendationCarousel recommendations={recommendations} onSelect={useRecommendation} itemsPerPage={4} autoPlayIntervalMs={4000} advanceByOne />
+              ? <RecommendationCarousel recommendations={recommendations} onSelect={useRecommendation} itemsPerPage={4} autoPlayIntervalMs={4000} advanceByOne respectReducedMotion={false} />
               : <div className="empty compact"><p>{t("recommendations.empty")}</p></div>}
       </div>
 
