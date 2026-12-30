@@ -422,6 +422,7 @@ export const resources = {
         addedBy: "Añadido por: {{username}}"
       },
       catalog: {
+        listMarker: { tracking: "Seguimiento", pending: "Pendiente" },
         search: "Buscar {{type}}",
         animePlaceholder: "Naruto, Frieren, Death Note...",
         mangaPlaceholder: "Berserk, One Piece, Vagabond...",
@@ -1053,6 +1054,7 @@ export const resources = {
         addedBy: "Added by: {{username}}"
       },
       catalog: {
+        listMarker: { tracking: "Tracking", pending: "Wishlist" },
         search: "Search {{type}}",
         animePlaceholder: "Naruto, Frieren, Death Note...",
         mangaPlaceholder: "Berserk, One Piece, Vagabond...",

@@ -1,4 +1,4 @@
-import { ChevronDown, FilePlus2, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { Bookmark, ChevronDown, CircleCheck, FilePlus2, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -24,10 +24,20 @@ export function CatalogMediaGrid({ type }) {
   const searchInputRef = useRef(null);
   const catalogRequestRef = useRef(0);
   const { token, isAdmin } = useAuth();
-  const { loadCatalogPage, refreshCatalog, status, clearStatus, loading } = useTracker();
+  const { items, wishlistItems, loadCatalogPage, refreshCatalog, status, clearStatus, loading } = useTracker();
   const navigate = useNavigate();
   const title = mediaTypeLabel(type, t).toLowerCase();
   const size = savedView?.size ?? Math.min(columns * 2, 50);
+  const listByMediaId = useMemo(() => {
+    const lists = new Map();
+    for (const item of wishlistItems) {
+      if (item.catalogMediaId != null) lists.set(item.catalogMediaId, "pending");
+    }
+    for (const item of items) {
+      if (item.catalogMediaId != null) lists.set(item.catalogMediaId, "tracking");
+    }
+    return lists;
+  }, [items, wishlistItems]);
 
   useEffect(() => {
     setQuery(searchTerm);
@@ -43,7 +53,7 @@ export function CatalogMediaGrid({ type }) {
   useEffect(() => {
     if (!gridRef.current) return undefined;
     const observer = new ResizeObserver(([entry]) => {
-      const nextColumns = Math.max(1, Math.floor((entry.contentRect.width + 12) / 162));
+      const nextColumns = getComputedStyle(entry.target).gridTemplateColumns.split(" ").length;
       setColumns((current) => current === nextColumns ? current : nextColumns);
     });
     observer.observe(gridRef.current);
@@ -164,24 +174,35 @@ export function CatalogMediaGrid({ type }) {
             <p>{t("catalog.empty")}</p>
           </div>
         ) : (
-          pageData.items.map((media) => (
-            <article className={`catalog-card${media.coverImage ? "" : " catalog-card-no-cover"}`} key={media.id}>
-              {media.coverImage
-                ? <img src={media.coverImage} alt={media.titleLocalized || media.title} referrerPolicy="no-referrer" />
-                : <div className="catalog-card-placeholder" aria-hidden="true" />}
-              <div className="catalog-card-body" tabIndex="0">
-                <span className="pill">{mediaTypeLabel(media.type, t)}</span>
-                <h3>{media.titleLocalized || media.title}</h3>
-                {media.titleLocalized && media.titleLocalized !== media.title && <small>{media.title}</small>}
-                <p>{buildDetail(media, t)}</p>
-                {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" / ")}</small>}
-                {media.addedBy && <small className="catalog-contributor">{t("submissions.addedBy", { username: media.addedBy })}</small>}
-                <button className="primary catalog-detail-button" onClick={() => useMedia(media)} disabled={catalogLoading}>
-                  <Plus size={14} /> {t("catalog.viewDetails")}
-                </button>
-              </div>
-            </article>
-          ))
+          pageData.items.map((media) => {
+            const list = listByMediaId.get(media.id);
+            return (
+              <article className={`catalog-card${media.coverImage ? "" : " catalog-card-no-cover"}`} key={media.id}>
+                <div className="catalog-card-cover">
+                  {media.coverImage
+                    ? <img src={media.coverImage} alt="" referrerPolicy="no-referrer" />
+                    : <div className="catalog-card-placeholder" aria-hidden="true" />}
+                  {list && (
+                    <span className={`catalog-list-marker catalog-list-marker--${list}`}>
+                      {list === "tracking" ? <CircleCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
+                      {t(`catalog.listMarker.${list}`)}
+                    </span>
+                  )}
+                </div>
+                <div className="catalog-card-body">
+                  <span className="pill">{mediaTypeLabel(media.type, t)}</span>
+                  <h3>{media.titleLocalized || media.title}</h3>
+                  {media.titleLocalized && media.titleLocalized !== media.title && <small>{media.title}</small>}
+                  <p>{buildDetail(media, t)}</p>
+                  {media.genres?.length > 0 && <small>{media.genres.slice(0, 4).map(genre => t(`genres.${genre}`, { defaultValue: genre })).join(" / ")}</small>}
+                  {media.addedBy && <small className="catalog-contributor">{t("submissions.addedBy", { username: media.addedBy })}</small>}
+                  <button className="primary catalog-detail-button" onClick={() => useMedia(media)} disabled={catalogLoading}>
+                    <Plus size={14} /> {t("catalog.viewDetails")}
+                  </button>
+                </div>
+              </article>
+            );
+          })
         )}
       </section>
       <CatalogPagination
