@@ -1,6 +1,6 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
-import { Bookmark, BookOpen, CalendarDays, ChevronDown, ClipboardList, Film, FilePlus2, Home, Languages, Library, LogOut, Mail, Menu, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Settings, Shield, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
+import { Bookmark, BookOpen, CalendarDays, ChevronDown, ClipboardList, Film, FilePlus2, Home, Languages, Library, LogOut, Mail, Menu, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, Scale, Settings, Shield, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -57,7 +57,7 @@ export function AppLayout({ children }) {
 function AppShell({ children }) {
   const { t, i18n } = useTranslation();
   const { user, token, isAdmin, logout } = useAuth();
-  const { loadItems, catalogSubmissionRevision } = useTracker();
+  const { catalogSubmissionRevision } = useTracker();
   const [pendingSubmissions, setPendingSubmissions] = useState(0);
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -300,9 +300,6 @@ function AppShell({ children }) {
               aria-pressed={theme === "dark"}
             >
               {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-            </button>
-            <button className="icon-button" onClick={loadItems} title={t("common.reload")}>
-              <RefreshCw size={18} />
             </button>
             {isAdmin && (
               <NavLink to="/admin" className={({ isActive }) => `admin-topbar-link${isActive ? " active" : ""}`} aria-label={pendingSubmissions > 0 ? t("submissions.adminAlert", { count: pendingSubmissions }) : t("layout.nav.administration")}>
